@@ -101,9 +101,7 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  // ==========================================
-  // DECODIFICAR RESPUESTA
-  // ==========================================
+
 
   Map<String, dynamic> _decodificarRespuesta(
     String body,

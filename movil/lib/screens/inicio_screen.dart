@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
-import 'dart:convert';
 import '../providers/auth_provider.dart';
+import '../widgets/bottom_navigator.dart';
+import '../widgets/gmv_widgets.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -12,306 +12,375 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  static const Color primaryGold = Color(0xFFC89B27);
-  static const Color darkCard = Color(0xFF1E1E1E);
+  List<Map<String, dynamic>> servicios = [];
+  Map<String, dynamic>? proximaCita;
 
-  List<dynamic> serviciosList = [];
-  bool isLoading = true;
+  bool cargandoServicios = true;
+  bool cargandoCitas = true;
+  String? errorServicios;
+  String? errorCitas;
 
   @override
   void initState() {
     super.initState();
-    _obtenerServiciosBackend();
+    cargarDatos();
   }
 
-  // Petición GET al backend de Node.js conectado a MySQL
-  Future<void> _obtenerServiciosBackend() async {
+  Future<void> cargarDatos() async {
+    await Future.wait([cargarServicios(), cargarCitas()]);
+  }
+
+  Future<void> cargarServicios() async {
+    setState(() {
+      cargandoServicios = true;
+      errorServicios = null;
+    });
+
     try {
-      // Emulador Android: 'http://10.0.2.2:3000/api/servicios'
-      // Chrome o Windows: 'http://localhost:3000/api/servicios'
-      final response = await http.get(Uri.parse('http://localhost:3000/api/servicios'));
+      final auth = context.read<AuthProvider>();
+      final datos = await obtenerDatos('servicios', token: auth.token);
 
       if (!mounted) return;
-
-      if (response.statusCode == 200) {
-        setState(() {
-          serviciosList = json.decode(response.body);
-          isLoading = false;
-        });
-      } else {
-        setState(() => isLoading = false);
-      }
+      setState(() => servicios = datos);
     } catch (e) {
       if (!mounted) return;
-      setState(() => isLoading = false);
-      debugPrint('Error conectando al backend: $e');
+      setState(() => errorServicios = 'No se pudieron cargar los servicios.');
+    } finally {
+      if (mounted) setState(() => cargandoServicios = false);
     }
+  }
+
+  Future<void> cargarCitas() async {
+    setState(() {
+      cargandoCitas = true;
+      errorCitas = null;
+    });
+
+    try {
+      final auth = context.read<AuthProvider>();
+      final citas = await obtenerMisCitas(auth);
+
+      final activas = citas.where((c) {
+        return ['agendado', 'recibido', 'en proceso', 'terminado']
+            .contains(estadoCita(c));
+      }).toList();
+
+      activas.sort((a, b) =>
+          '${a['fecha']} ${a['hora']}'
+              .compareTo('${b['fecha']} ${b['hora']}'));
+
+      if (!mounted) return;
+
+      setState(() {
+        proximaCita = activas.isEmpty ? null : activas.first;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => errorCitas = 'No se pudieron consultar tus citas.');
+    } finally {
+      if (mounted) setState(() => cargandoCitas = false);
+    }
+  }
+
+  void navegar(int index) => navegarGMV(context, 0, index);
+
+  void agendar() {
+    if (context.read<AuthProvider>().isGuest) {
+      Navigator.pushReplacementNamed(context, '/login');
+    } else {
+      mostrarAviso(context, 'Agendar cita: próximamente.');
+    }
+  }
+
+  String formatoFecha(dynamic valor) {
+    final fecha = DateTime.tryParse('$valor');
+
+    if (fecha == null) return 'Fecha por confirmar';
+
+    const dias = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+    const meses = [
+      'ene', 'feb', 'mar', 'abr', 'may', 'jun',
+      'jul', 'ago', 'sep', 'oct', 'nov', 'dic'
+    ];
+
+    return '${dias[fecha.weekday - 1]} '
+        '${fecha.day} ${meses[fecha.month - 1]}';
   }
 
   @override
   Widget build(BuildContext context) {
-    // Lee el estado de sesión; la pantalla se redibuja si cambia
     final auth = context.watch<AuthProvider>();
+    final nombre = auth.nombre?.trim() ?? '';
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF9F9F9),
+      backgroundColor: background,
+      bottomNavigationBar: BottomNavigation(
+        currentIndex: 0,
+        onTap: navegar,
+      ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        child: RefreshIndicator(
+          color: gold,
+          onRefresh: cargarDatos,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(16),
+            children: [
+              encabezadoGMV(
+                'Inicio',
+                onPerfil: () => navegar(3),
+                onAvisos: () => navegar(2),
+              ),
+              const SizedBox(height: 24),
+              texto(
+                auth.isGuest ? 'Bienvenido' : 'Bienvenido de nuevo',
+                color: Colors.grey,
+                size: 13,
+              ),
+              texto(
+                auth.isGuest
+                    ? 'Hola, Invitado'
+                    : 'Hola, ${nombre.isEmpty ? 'Cliente' : nombre.split(' ').first}',
+                size: 26,
+                bold: true,
+              ),
+              const SizedBox(height: 24),
+              auth.isGuest ? modoInvitado() : tarjetaCita(),
+              const SizedBox(height: 20),
+              botonGMV('Agendar nueva cita', Icons.edit_calendar, agendar),
+              const SizedBox(height: 24),
+              seccionServicios(),
+              const SizedBox(height: 24),
+              catalogoVehiculos(),
+              const SizedBox(height: 16),
+              garantiaGMV(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget modoInvitado() {
+    return tarjeta(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          texto('● MODO INVITADO', color: gold, bold: true, size: 12),
+          const SizedBox(height: 14),
+          texto('Explora nuestros servicios',
+              color: Colors.white, size: 20, bold: true),
+          const SizedBox(height: 8),
+          texto('Inicia sesión para agendar citas y guardar tus vehículos.',
+              color: Colors.white70, size: 13),
+          const SizedBox(height: 16),
+          botonGMV('Iniciar sesión', Icons.login, () {
+            Navigator.pushReplacementNamed(context, '/login');
+          }),
+        ],
+      ),
+      color: dark,
+    );
+  }
+
+  Widget tarjetaCita() {
+    final cita = proximaCita;
+
+    return tarjeta(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: texto('● TU PRÓXIMA CITA',
+                    size: 11, color: gold, bold: true),
+              ),
+              if (cita != null && errorCitas == null)
+                tarjeta(
+                  texto('${cita['estado']}'.toUpperCase(),
+                      size: 10, bold: true),
+                  color: const Color(0xFFECEAE0),
+                  padding: 8,
+                ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          if (cargandoCitas)
+            const Center(child: CircularProgressIndicator(color: gold))
+          else if (errorCitas != null) ...[
+            texto(errorCitas!, color: Colors.white),
+            TextButton(
+              onPressed: cargarCitas,
+              child: texto('Reintentar', color: gold),
+            ),
+          ] else if (cita == null) ...[
+            texto('No tienes citas próximas',
+                color: Colors.white, size: 20, bold: true),
+            const SizedBox(height: 8),
+            texto('Agenda el próximo cuidado de tu vehículo.',
+                color: Colors.white70, size: 12),
+          ] else ...[
+            datoCita(
+              Icons.calendar_month_outlined,
+              '${formatoFecha(cita['fecha'])} · ${cita['hora'] ?? ''}',
+              'Servicio de cuidado automotriz',
+            ),
+            const Divider(color: Colors.white24, height: 30),
+            Row(
+              children: [
+                Expanded(
+                  child: datoCita(Icons.directions_car,
+                      'VEHÍCULO', nombreVehiculo(cita)),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: datoCita(
+                    Icons.auto_awesome,
+                    'SERVICIO',
+                    nombresServicios(cita).isEmpty
+                        ? 'Servicio contratado'
+                        : nombresServicios(cita).join(', '),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () => navegar(1),
+              icon: const Icon(Icons.arrow_forward, size: 18),
+              label: Text(cita == null ? 'Consultar mis citas' : 'Ver detalle'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.white12,
+                foregroundColor: const Color(0xFFF1D17C),
+                elevation: 0,
+              ),
+            ),
+          ),
+        ],
+      ),
+      color: dark,
+      padding: 20,
+    );
+  }
+
+  Widget datoCita(IconData icono, String titulo, String valor) {
+    return Row(
+      children: [
+        iconoGMV(icono, fondo: Colors.white12, size: 35),
+        const SizedBox(width: 8),
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // BARRA SUPERIOR
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: Colors.black,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(Icons.directions_car, color: primaryGold, size: 20),
-                      ),
-                      const SizedBox(width: 10),
-                      const Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'GMV CONCIERGE',
-                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey),
-                          ),
-                          Text(
-                            'Inicio',
-                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  Row(
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.notifications_outlined, color: Colors.black54),
-                        onPressed: () {},
-                      ),
-                      // Avatar: si hay sesión, al tocarlo cierra sesión
-                      GestureDetector(
-                        onTap: () {
-                          if (auth.isLoggedIn) {
-                            showDialog(
-                              context: context,
-                              builder: (ctx) => AlertDialog(
-                                title: const Text('Cerrar sesión'),
-                                content: Text('¿Salir de la cuenta ${auth.email ?? ''}?'),
-                                actions: [
-                                  TextButton(
-                                    onPressed: () => Navigator.pop(ctx),
-                                    child: const Text('Cancelar'),
-                                  ),
-                                  TextButton(
-                                    onPressed: () {
-                                      Navigator.pop(ctx);
-                                      context.read<AuthProvider>().logout();
-                                      Navigator.pushReplacementNamed(context, '/login');
-                                    },
-                                    child: const Text('Salir'),
-                                  ),
-                                ],
-                              ),
-                            );
-                          }
-                        },
-                        child: const CircleAvatar(
-                          radius: 18,
-                          backgroundColor: primaryGold,
-                          child: Icon(Icons.person, color: Colors.black, size: 20),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-
-              // SALUDO (cambia según la sesión)
-              Text(
-                auth.isGuest ? 'Bienvenido' : 'Bienvenido de nuevo',
-                style: const TextStyle(color: Colors.grey, fontSize: 13),
-              ),
-              Text(
-                auth.isGuest ? 'Hola, Invitado' : 'Hola, ${auth.nombre ?? ''}',
-                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.black),
-              ),
-              const SizedBox(height: 20),
-
-              // TARJETA MODO INVITADO (solo si es invitado)
-              if (auth.isGuest) ...[
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: darkCard,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Row(
-                        children: [
-                          CircleAvatar(radius: 4, backgroundColor: primaryGold),
-                          SizedBox(width: 8),
-                          Text(
-                            'MODO INVITADO',
-                            style: TextStyle(color: primaryGold, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.5),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'Explora nuestros servicios y precios libremente.',
-                        style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'Inicia sesión o regístrate cuando desees agendar una cita o guardar tus vehículos.',
-                        style: TextStyle(color: Colors.grey, fontSize: 12),
-                      ),
-                      const SizedBox(height: 16),
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton(
-                          onPressed: () {
-                            Navigator.pushReplacementNamed(context, '/login');
-                          },
-                          style: OutlinedButton.styleFrom(
-                            side: const BorderSide(color: Color.fromRGBO(255, 255, 255, 0.2)),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                          ),
-                          child: const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text('Iniciar sesión / Registrarse', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-                              SizedBox(width: 6),
-                              Icon(Icons.login, color: primaryGold, size: 16),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 25),
-              ],
-
-              // SECCIÓN: NUESTROS SERVICIOS (DESDE MYSQL)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Nuestros servicios',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black),
-                  ),
-                  Text(
-                    '${serviciosList.length} DISPONIBLES',
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-
-              // LISTA HORIZONTAL DINÁMICA
-              isLoading
-                  ? const Center(child: CircularProgressIndicator(color: primaryGold))
-                  : serviciosList.isEmpty
-                      ? const Text('No hay servicios disponibles en la base de datos.')
-                      : SizedBox(
-                          height: 140,
-                          child: ListView.builder(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: serviciosList.length,
-                            itemBuilder: (context, index) {
-                              final servicio = serviciosList[index];
-                              return Padding(
-                                padding: const EdgeInsets.only(right: 12),
-                                child: Container(
-                                  width: 140,
-                                  padding: const EdgeInsets.all(14),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    borderRadius: BorderRadius.circular(16),
-                                    border: Border.all(color: Colors.grey.shade200),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.all(8),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFFF9F9F9),
-                                          borderRadius: BorderRadius.circular(10),
-                                        ),
-                                        child: const Icon(Icons.auto_awesome, color: primaryGold, size: 22),
-                                      ),
-                                      Text(
-                                        servicio['nombre'] ?? 'Servicio',
-                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                      Row(
-                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          const Text('\$', style: TextStyle(color: Colors.grey, fontSize: 10)),
-                                          Text(
-                                            '${servicio['precio'] ?? '0'}',
-                                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.black),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-              const SizedBox(height: 20),
-
-              // BANNER DE GARANTÍA
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.grey.shade200),
-                ),
-                child: const Row(
-                  children: [
-                    CircleAvatar(
-                      backgroundColor: Color(0xFFF5F5F5),
-                      child: Icon(Icons.verified_outlined, color: primaryGold),
-                    ),
-                    SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Garantía de Acabado GMV', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                          SizedBox(height: 2),
-                          Text('Cuidado artesanal certificado en cada detalle.', style: TextStyle(color: Colors.grey, fontSize: 11)),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              texto(titulo, color: Colors.white, bold: true, size: 12),
+              texto(valor, color: Colors.white70, size: 11),
             ],
           ),
+        ),
+      ],
+    );
+  }
+
+  Widget seccionServicios() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(child: texto('Nuestros servicios', size: 19, bold: true)),
+            if (!cargandoServicios && errorServicios == null)
+              texto('${servicios.length} DISPONIBLES',
+                  size: 10, color: Colors.grey, bold: true),
+          ],
+        ),
+        const SizedBox(height: 14),
+        if (cargandoServicios)
+          const Center(child: CircularProgressIndicator(color: gold))
+        else if (errorServicios != null) ...[
+          texto(errorServicios!, color: Colors.black54),
+          TextButton(
+            onPressed: cargarServicios,
+            child: texto('Reintentar', color: gold),
+          ),
+        ] else if (servicios.isEmpty)
+          texto('No hay servicios disponibles.', color: Colors.grey)
+        else
+          SizedBox(
+            height: 156,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: servicios.length,
+              separatorBuilder: (_, index) => const SizedBox(width: 10),
+              itemBuilder: (_, index) => servicioCard(servicios[index], index),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget servicioCard(Map<String, dynamic> servicio, int index) {
+    const iconos = [
+      Icons.local_car_wash_outlined,
+      Icons.auto_awesome,
+      Icons.cleaning_services_outlined,
+    ];
+
+    return SizedBox(
+      width: 145,
+      child: tarjeta(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            iconoGMV(iconos[index % iconos.length]),
+            const SizedBox(height: 10),
+            texto('${servicio['nombre'] ?? 'Servicio'}', size: 13, bold: true),
+            const Spacer(),
+            Row(
+              children: [
+                texto('Desde', size: 11, color: Colors.grey),
+                const Spacer(),
+                Flexible(
+                  child: texto(
+                    servicio['precio'] == null
+                        ? 'Consultar'
+                        : '\$${servicio['precio']}',
+                    color: darkGold,
+                    size: 16,
+                    bold: true,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget catalogoVehiculos() {
+    return InkWell(
+      onTap: () => mostrarAviso(context, 'Catálogo: próximamente.'),
+      child: tarjeta(
+        Row(
+          children: [
+            iconoGMV(Icons.directions_car_outlined),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  texto('Catálogo de vehículos', bold: true),
+                  texto('Consulta los vehículos y categorías disponibles.',
+                      size: 12, color: Colors.grey),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right),
+          ],
         ),
       ),
     );

@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-
+import 'screens/perfil_screen.dart';
 import 'providers/auth_provider.dart';
 import 'screens/inicio_screen.dart';
 import 'screens/inicio_sesion_screen.dart';
 import 'screens/new_cuenta_screen.dart';
 import 'screens/loading_screen.dart';
-
+import 'screens/mis_Citas_screen.dart';
 void main() {
   runApp(
     ChangeNotifierProvider(
@@ -30,6 +30,8 @@ class MyApp extends StatelessWidget {
         '/login': (_) => const LoginScreen(),
         '/registro': (_) => const NewCuentaScreen(),
         '/home': (_) => const HomeScreen(),
+        '/perfil': (_) => const PerfilScreen(),
+        '/mis-citas': (_) => const MisCitasScreen(),
       },
     );
   }
