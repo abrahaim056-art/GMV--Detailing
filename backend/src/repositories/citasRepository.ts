@@ -1,10 +1,15 @@
 import { ResultSetHeader, RowDataPacket } from "mysql2";
 import { pool } from "../config/database";
-import { Cita, DatosCitaNueva, EstadoCita, ServicioDeCita } from "../types/cita";
+import {
+  Cita,
+  DatosCitaNueva,
+  EstadoCita,
+  ServicioDeCita,
+} from "../types/cita";
 
 interface FilaCita extends RowDataPacket {
   id: number;
-  usuario_id: number | null;
+  cliente_id: number;
   cliente: string;
   telefono: string | null;
   correo: string | null;
@@ -17,23 +22,36 @@ interface FilaCita extends RowDataPacket {
 }
 
 const CONSULTA_BASE = `
-  SELECT c.id, c.usuario_id, c.cliente, c.telefono, c.correo, c.vehiculo, c.categoria,
-         c.fecha, c.hora, c.estado,
-         GROUP_CONCAT(cs.servicio_id) AS servicios_ids
+  SELECT
+    c.id,
+    c.cliente_id,
+    cl.nombre AS cliente,
+    cl.telefono,
+    cl.correo,
+    v.descripcion AS vehiculo,
+    v.categoria,
+    DATE_FORMAT(c.fecha, '%Y-%m-%d') AS fecha,
+    c.hora,
+    c.estado,
+    (
+      SELECT GROUP_CONCAT(cs.servicio_id)
+      FROM cita_servicios cs
+      WHERE cs.cita_id = c.id
+    ) AS servicios_ids
   FROM citas c
-  LEFT JOIN cita_servicios cs ON cs.cita_id = c.id
+  INNER JOIN clientes cl ON cl.id = c.cliente_id
+  INNER JOIN vehiculos v ON v.id = c.vehiculo_id
 `;
 
-// Convierte una fila de la base de datos en el objeto que usa el frontend.
+// Convierte una fila al formato utilizado por el frontend.
 function convertirFila(fila: FilaCita): Cita {
-  let serviciosIds: string[] = [];
-  if (fila.servicios_ids) {
-    serviciosIds = fila.servicios_ids.split(",");
-  }
+  const serviciosIds = fila.servicios_ids
+    ? fila.servicios_ids.split(",")
+    : [];
 
   return {
     id: fila.id,
-    usuarioId: fila.usuario_id,
+    usuarioId: fila.cliente_id,
     cliente: fila.cliente,
     telefono: fila.telefono || "",
     correo: fila.correo || "",
@@ -44,35 +62,43 @@ function convertirFila(fila: FilaCita): Cita {
     total: 0,
     minutos: 0,
     fecha: fila.fecha,
-    hora: fila.hora.slice(0, 5), // "09:00:00" -> "09:00"
+    hora: fila.hora.slice(0, 5),
     estado: fila.estado,
   };
 }
 
 interface FilaServicioDeCita extends RowDataPacket {
   cita_id: number;
-  servicio_id: string;
+  servicio_id: number;
   nombre: string;
   minutos: number;
   precio_aplicado: string;
 }
 
-// Agrega a cada cita el detalle de sus servicios (nombre, precio cobrado y tiempo)
-// y los totales. Se hace con una sola consulta para todas las citas.
+// Agrega los servicios, precios y duración de cada cita.
 async function agregarDetalle(citas: Cita[]): Promise<void> {
   if (citas.length === 0) {
     return;
   }
 
-  const ids: number[] = [];
-  for (const cita of citas) {
-    ids.push(cita.id);
-  }
+  const ids = citas.map((cita) => cita.id);
 
   const [filas] = await pool.query<FilaServicioDeCita[]>(
-    "SELECT cs.cita_id, cs.servicio_id, s.nombre, s.minutos, cs.precio_aplicado " +
-      "FROM cita_servicios cs JOIN servicios s ON s.id = cs.servicio_id " +
-      "WHERE cs.cita_id IN (?) ORDER BY s.tipo = 'extra', cs.precio_aplicado DESC, s.nombre",
+    `
+      SELECT
+        cs.cita_id,
+        cs.servicio_id,
+        s.nombre,
+        s.minutos,
+        cs.precio_aplicado
+      FROM cita_servicios cs
+      INNER JOIN servicios s ON s.id = cs.servicio_id
+      WHERE cs.cita_id IN (?)
+      ORDER BY
+        s.tipo = 'extra',
+        cs.precio_aplicado DESC,
+        s.nombre
+    `,
     [ids]
   );
 
@@ -84,9 +110,16 @@ async function agregarDetalle(citas: Cita[]): Promise<void> {
     for (const fila of filas) {
       if (fila.cita_id === cita.id) {
         const precio = Number(fila.precio_aplicado);
-        lista.push({ id: fila.servicio_id, nombre: fila.nombre, precio: precio, minutos: fila.minutos });
-        total = total + precio;
-        minutos = minutos + fila.minutos;
+
+        lista.push({
+          id: String(fila.servicio_id),
+          nombre: fila.nombre,
+          precio: precio,
+          minutos: fila.minutos,
+        });
+
+        total += precio;
+        minutos += fila.minutos;
       }
     }
 
@@ -96,6 +129,7 @@ async function agregarDetalle(citas: Cita[]): Promise<void> {
   }
 }
 
+// Obtener todas las citas aplicando filtros.
 export async function obtenerTodas(filtros: {
   fecha?: string;
   estado?: string;
@@ -108,118 +142,385 @@ export async function obtenerTodas(filtros: {
     condiciones.push("c.fecha = ?");
     valores.push(filtros.fecha);
   }
+
   if (filtros.estado) {
     condiciones.push("c.estado = ?");
     valores.push(filtros.estado);
   }
-  if (filtros.usuarioId) {
-    condiciones.push("c.usuario_id = ?");
+
+  if (filtros.usuarioId !== undefined) {
+    condiciones.push("c.cliente_id = ?");
     valores.push(filtros.usuarioId);
   }
 
   let consulta = CONSULTA_BASE;
+
   if (condiciones.length > 0) {
-    consulta = consulta + " WHERE " + condiciones.join(" AND ");
+    consulta += " WHERE " + condiciones.join(" AND ");
   }
-  consulta = consulta + " GROUP BY c.id ORDER BY c.fecha, c.hora";
 
-  const [filas] = await pool.query<FilaCita[]>(consulta, valores);
+  consulta += " ORDER BY c.fecha, c.hora";
 
-  const citas: Cita[] = [];
-  for (const fila of filas) {
-    citas.push(convertirFila(fila));
-  }
+  const [filas] = await pool.query<FilaCita[]>(
+    consulta,
+    valores
+  );
+
+  const citas = filas.map(convertirFila);
+
   await agregarDetalle(citas);
+
   return citas;
 }
 
-export async function obtenerPorId(id: number): Promise<Cita | null> {
+// Obtener una cita por su ID.
+export async function obtenerPorId(
+  id: number
+): Promise<Cita | null> {
   const [filas] = await pool.query<FilaCita[]>(
-    CONSULTA_BASE + " WHERE c.id = ? GROUP BY c.id",
+    CONSULTA_BASE + " WHERE c.id = ?",
     [id]
   );
 
   if (filas.length === 0) {
     return null;
   }
+
   const cita = convertirFila(filas[0]);
+
   await agregarDetalle([cita]);
+
   return cita;
 }
 
-// Regla 1: un horario está ocupado si hay una cita vigente en esa fecha y hora.
-export async function existeCitaEnHorario(fecha: string, hora: string): Promise<boolean> {
+// Verificar si el horario está ocupado.
+export async function existeCitaEnHorario(
+  fecha: string,
+  hora: string
+): Promise<boolean> {
   const [filas] = await pool.query<RowDataPacket[]>(
-    "SELECT COUNT(*) AS total FROM citas WHERE fecha = ? AND hora = ? AND estado NOT IN ('Cancelado', 'No se presentó')",
+    `
+      SELECT COUNT(*) AS total
+      FROM citas
+      WHERE fecha = ?
+        AND hora = ?
+        AND estado NOT IN (
+          'Cancelado',
+          'No se presentó'
+        )
+    `,
     [fecha, hora]
   );
+
   return filas[0].total > 0;
 }
 
-// Guarda la cita, sus servicios y el primer registro del historial.
-export async function crear(datos: DatosCitaNueva, creadoPor: number): Promise<number> {
+// Crear una cita, sus servicios y su historial inicial.
+export async function crear(
+  datos: DatosCitaNueva
+): Promise<number> {
   const conexion = await pool.getConnection();
 
   try {
     await conexion.beginTransaction();
 
-    const [resultado] = await conexion.query<ResultSetHeader>(
-      "INSERT INTO citas (usuario_id, cliente, telefono, correo, vehiculo_id, vehiculo, categoria, fecha, hora, estado) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Agendado')",
-      [
-        datos.usuarioId,
-        datos.cliente,
-        datos.telefono,
-        datos.correo,
-        datos.vehiculoId,
-        datos.vehiculo,
-        datos.categoria,
-        datos.fecha,
-        datos.hora,
-      ]
-    );
+    let clienteId = datos.usuarioId;
+    let vehiculoId = datos.vehiculoId;
 
-    const idNuevo = resultado.insertId;
+    const nombre = datos.cliente.trim();
+    const correo = (datos.correo || "").trim().toLowerCase();
+    const telefono = (datos.telefono || "").trim();
+    const descripcionVehiculo = datos.vehiculo.trim();
 
-    // Se guarda el precio que tiene el servicio hoy.
-    for (const idServicio of datos.serviciosIds) {
-      await conexion.query(
-        "INSERT INTO cita_servicios (cita_id, servicio_id, precio_aplicado) SELECT ?, id, precio FROM servicios WHERE id = ?",
-        [idNuevo, idServicio]
+    // Buscar al cliente antes de registrarlo.
+    if (clienteId === null) {
+      if (correo !== "") {
+        const [clientesExistentes] =
+          await conexion.query<RowDataPacket[]>(
+            `
+              SELECT id, activo
+              FROM clientes
+              WHERE correo = ?
+              FOR UPDATE
+            `,
+            [correo]
+          );
+
+        if (clientesExistentes.length > 0) {
+          if (!clientesExistentes[0].activo) {
+            throw new Error("El cliente está desactivado.");
+          }
+
+          clienteId = Number(clientesExistentes[0].id);
+        }
+      }
+
+      // Registrar únicamente si todavía no existe.
+      if (clienteId === null) {
+        try {
+          const [clienteNuevo] =
+            await conexion.query<ResultSetHeader>(
+              `
+                INSERT INTO clientes (
+                  nombre,
+                  telefono,
+                  correo
+                )
+                VALUES (?, ?, ?)
+              `,
+              [
+                nombre,
+                telefono || null,
+                correo || null,
+              ]
+            );
+
+          clienteId = clienteNuevo.insertId;
+
+        } catch (error) {
+          // Si otra solicitud registró el mismo correo,
+          // recuperar el cliente existente.
+          const errorMySQL = error as { code?: string };
+
+          if (
+            errorMySQL.code !== "ER_DUP_ENTRY" ||
+            correo === ""
+          ) {
+            throw error;
+          }
+
+          const [existentes] =
+            await conexion.query<RowDataPacket[]>(
+              `
+                SELECT id, activo
+                FROM clientes
+                WHERE correo = ?
+                FOR UPDATE
+              `,
+              [correo]
+            );
+
+          if (existentes.length === 0) {
+            throw error;
+          }
+
+          if (!existentes[0].activo) {
+            throw new Error("El cliente está desactivado.");
+          }
+
+          clienteId = Number(existentes[0].id);
+        }
+      }
+    }
+
+    // Comprobar que el cliente exista y esté activo.
+    const [clientes] =
+      await conexion.query<RowDataPacket[]>(
+        `
+          SELECT id
+          FROM clientes
+          WHERE id = ?
+            AND activo = TRUE
+          FOR UPDATE
+        `,
+        [clienteId]
+      );
+
+    if (clientes.length === 0) {
+      throw new Error(
+        "El cliente no existe o está desactivado."
       );
     }
 
+    // Buscar o registrar el vehículo.
+    if (vehiculoId === null) {
+      const [vehiculosExistentes] =
+        await conexion.query<RowDataPacket[]>(
+          `
+            SELECT id
+            FROM vehiculos
+            WHERE cliente_id = ?
+              AND LOWER(descripcion) = LOWER(?)
+              AND categoria = ?
+              AND activo = TRUE
+            ORDER BY id
+            LIMIT 1
+            FOR UPDATE
+          `,
+          [
+            clienteId,
+            descripcionVehiculo,
+            datos.categoria,
+          ]
+        );
+
+      if (vehiculosExistentes.length > 0) {
+        // Reutilizar el vehículo existente.
+        vehiculoId = Number(vehiculosExistentes[0].id);
+
+      } else {
+        // Registrar un vehículo nuevo.
+        const [vehiculoNuevo] =
+          await conexion.query<ResultSetHeader>(
+            `
+              INSERT INTO vehiculos (
+                cliente_id,
+                descripcion,
+                categoria
+              )
+              VALUES (?, ?, ?)
+            `,
+            [
+              clienteId,
+              descripcionVehiculo,
+              datos.categoria,
+            ]
+          );
+
+        vehiculoId = vehiculoNuevo.insertId;
+      }
+    }
+
+    // Verificar que el vehículo pertenezca al cliente.
+    const [vehiculos] =
+      await conexion.query<RowDataPacket[]>(
+        `
+          SELECT id
+          FROM vehiculos
+          WHERE id = ?
+            AND cliente_id = ?
+            AND activo = TRUE
+          FOR UPDATE
+        `,
+        [vehiculoId, clienteId]
+      );
+
+    if (vehiculos.length === 0) {
+      throw new Error(
+        "El vehículo no existe, está desactivado o no pertenece al cliente."
+      );
+    }
+
+    // Registrar la cita.
+    const [resultado] =
+      await conexion.query<ResultSetHeader>(
+        `
+          INSERT INTO citas (
+            cliente_id,
+            vehiculo_id,
+            fecha,
+            hora,
+            estado
+          )
+          VALUES (?, ?, ?, ?, 'Agendado')
+        `,
+        [
+          clienteId,
+          vehiculoId,
+          datos.fecha,
+          datos.hora,
+        ]
+      );
+
+    const idNuevo = resultado.insertId;
+
+    // Guardar los servicios con su precio actual.
+    for (const idServicio of datos.serviciosIds) {
+      const servicioId = Number(idServicio);
+
+      if (
+        !Number.isSafeInteger(servicioId) ||
+        servicioId <= 0
+      ) {
+        throw new Error(
+          "El ID del servicio no es válido."
+        );
+      }
+
+      const [servicioInsertado] =
+        await conexion.query<ResultSetHeader>(
+          `
+            INSERT INTO cita_servicios (
+              cita_id,
+              servicio_id,
+              precio_aplicado
+            )
+            SELECT ?, id, precio
+            FROM servicios
+            WHERE id = ?
+              AND activo = TRUE
+          `,
+          [idNuevo, servicioId]
+        );
+
+      if (servicioInsertado.affectedRows !== 1) {
+        throw new Error(
+          "El servicio " + idServicio + " no está disponible."
+        );
+      }
+    }
+
+    // Registrar el estado inicial.
     await conexion.query(
-      "INSERT INTO historial_estados (cita_id, estado, cambiado_por) VALUES (?, 'Agendado', ?)",
-      [idNuevo, creadoPor]
+      `
+        INSERT INTO historial_estados (
+          cita_id,
+          estado
+        )
+        VALUES (?, 'Agendado')
+      `,
+      [idNuevo]
     );
 
     await conexion.commit();
+
     return idNuevo;
+
   } catch (error) {
     await conexion.rollback();
     throw error;
+
   } finally {
     conexion.release();
   }
 }
 
-// Cambia el estado y lo anota en el historial.
-export async function cambiarEstado(id: number, estado: EstadoCita, cambiadoPor: number): Promise<void> {
+// Cambiar el estado y guardar el historial.
+export async function cambiarEstado(
+  id: number,
+  estado: EstadoCita
+): Promise<void> {
   const conexion = await pool.getConnection();
 
   try {
     await conexion.beginTransaction();
 
-    await conexion.query("UPDATE citas SET estado = ? WHERE id = ?", [estado, id]);
     await conexion.query(
-      "INSERT INTO historial_estados (cita_id, estado, cambiado_por) VALUES (?, ?, ?)",
-      [id, estado, cambiadoPor]
+      `
+        UPDATE citas
+        SET estado = ?
+        WHERE id = ?
+      `,
+      [estado, id]
+    );
+
+    await conexion.query(
+      `
+        INSERT INTO historial_estados (
+          cita_id,
+          estado
+        )
+        VALUES (?, ?)
+      `,
+      [id, estado]
     );
 
     await conexion.commit();
+
   } catch (error) {
     await conexion.rollback();
     throw error;
+
   } finally {
     conexion.release();
   }

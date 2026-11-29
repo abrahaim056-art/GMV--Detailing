@@ -10,37 +10,61 @@ interface FilaNotificacion extends RowDataPacket {
   creada_en: string;
 }
 
-export async function crear(usuarioId: number, citaId: number, mensaje: string): Promise<void> {
+// Crear una notificación para un cliente.
+export async function crear(
+  clienteId: number,
+  citaId: number,
+  mensaje: string
+): Promise<void> {
   await pool.query(
-    "INSERT INTO notificaciones (usuario_id, cita_id, mensaje) VALUES (?, ?, ?)",
-    [usuarioId, citaId, mensaje]
+    `INSERT INTO notificaciones (
+      cliente_id,
+      cita_id,
+      mensaje
+    ) VALUES (?, ?, ?)`,
+    [clienteId, citaId, mensaje]
   );
 }
 
-export async function obtenerPorUsuario(usuarioId: number): Promise<Notificacion[]> {
+// Obtener las notificaciones de un cliente.
+export async function obtenerPorUsuario(
+  clienteId: number
+): Promise<Notificacion[]> {
   const [filas] = await pool.query<FilaNotificacion[]>(
-    "SELECT id, cita_id, mensaje, leida, creada_en FROM notificaciones WHERE usuario_id = ? ORDER BY id DESC",
-    [usuarioId]
+    `SELECT id, cita_id, mensaje, leida, creada_en
+     FROM notificaciones
+     WHERE cliente_id = ?
+     ORDER BY id DESC`,
+    [clienteId]
   );
 
   const notificaciones: Notificacion[] = [];
+
   for (const fila of filas) {
     notificaciones.push({
       id: fila.id,
       citaId: fila.cita_id,
       mensaje: fila.mensaje,
-      leida: fila.leida === 1,
+      leida: Boolean(fila.leida),
       creadaEn: fila.creada_en,
     });
   }
+
   return notificaciones;
 }
 
-// Devuelve false si la notificación no existe o no es de ese usuario.
-export async function marcarLeida(id: number, usuarioId: number): Promise<boolean> {
+// Marcar una notificación como leída.
+// Devuelve false si no existe o pertenece a otro cliente.
+export async function marcarLeida(
+  id: number,
+  clienteId: number
+): Promise<boolean> {
   const [resultado] = await pool.query<ResultSetHeader>(
-    "UPDATE notificaciones SET leida = TRUE WHERE id = ? AND usuario_id = ?",
-    [id, usuarioId]
+    `UPDATE notificaciones
+     SET leida = TRUE
+     WHERE id = ? AND cliente_id = ?`,
+    [id, clienteId]
   );
+
   return resultado.affectedRows > 0;
 }

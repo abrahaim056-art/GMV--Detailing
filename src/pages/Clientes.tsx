@@ -1,4 +1,4 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { Cliente, DatosCliente } from "../types";
 import CampoTexto from "../components/CampoTexto";
 import Boton from "../components/Boton";
@@ -6,6 +6,7 @@ import Mensaje from "../components/Mensaje";
 
 interface ClientesProps {
   clientes: Cliente[];
+  onActualizar: () => Promise<void>;
   onAgregar: (datos: DatosCliente) => Promise<void>;
   onEditar: (id: number, datos: DatosCliente) => Promise<void>;
   onEliminar: (id: number) => Promise<void>;
@@ -68,7 +69,7 @@ function formatearFecha(texto: string): string {
   return fecha[2] + "/" + fecha[1] + "/" + fecha[0];
 }
 
-function ClientesPagina({ clientes, onAgregar, onEditar, onEliminar }: ClientesProps) {
+function ClientesPagina({ clientes, onAgregar, onEditar, onEliminar, onActualizar }: ClientesProps) {
   // Formulario para agregar
   const [nombre, setNombre] = useState("");
   const [telefono, setTelefono] = useState("");
@@ -88,6 +89,23 @@ function ClientesPagina({ clientes, onAgregar, onEditar, onEliminar }: ClientesP
   const [aviso, setAviso] = useState("");
   const [errorApi, setErrorApi] = useState("");
   const [guardando, setGuardando] = useState(false);
+
+  // Volver a consultar los clientes cada vez que se abre esta pantalla.
+  useEffect(() => {
+    let vigente = true;
+
+    onActualizar().catch((error: unknown) => {
+      if (vigente) {
+        setErrorApi(error instanceof Error
+          ? error.message
+          : "No se pudo actualizar la lista de clientes.");
+      }
+    });
+
+    return () => {
+      vigente = false;
+    };
+  }, [onActualizar]);
 
   // Ejecuta una operación contra la API y muestra su resultado (éxito o error).
   async function ejecutar(operacion: () => Promise<void>, textoExito: string): Promise<boolean> {

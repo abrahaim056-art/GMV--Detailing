@@ -3,10 +3,10 @@ import { pool } from "../config/database";
 import { DatosServicio, Servicio, TipoServicio } from "../types/cita";
 
 interface FilaServicio extends RowDataPacket {
-  id: string;
+  id: number;
   nombre: string;
   descripcion: string;
-  precio: string; // MySQL devuelve DECIMAL como texto
+  precio: string;
   minutos: number;
   tipo: TipoServicio;
   activo: number;
@@ -14,112 +14,161 @@ interface FilaServicio extends RowDataPacket {
 
 const COLUMNAS = "id, nombre, descripcion, precio, minutos, tipo, activo";
 
+// Convertir los datos de MySQL al formato del frontend.
 function convertirFila(fila: FilaServicio): Servicio {
   return {
-    id: fila.id,
+    id: String(fila.id),
     nombre: fila.nombre,
     descripcion: fila.descripcion,
     precio: Number(fila.precio),
     minutos: fila.minutos,
     tipo: fila.tipo,
-    activo: fila.activo === 1,
+    activo: Boolean(fila.activo),
   };
 }
 
-// Solo los servicios activos: primero los paquetes y luego los sueltos.
+// Obtener únicamente los servicios activos.
 export async function obtenerTodos(): Promise<Servicio[]> {
   const [filas] = await pool.query<FilaServicio[]>(
-    "SELECT " + COLUMNAS + " FROM servicios WHERE activo = TRUE ORDER BY tipo = 'extra', precio, nombre"
+    `SELECT ${COLUMNAS}
+     FROM servicios
+     WHERE activo = TRUE
+     ORDER BY tipo = 'extra', precio, nombre`
   );
 
-  const servicios: Servicio[] = [];
-  for (const fila of filas) {
-    servicios.push(convertirFila(fila));
-  }
-  return servicios;
+  return filas.map(convertirFila);
 }
 
-// Devuelve el servicio aunque esté desactivado (el controlador decide qué hacer).
-export async function obtenerPorId(id: string): Promise<Servicio | null> {
+// Obtener un servicio por su ID, aunque esté desactivado.
+export async function obtenerPorId(
+  id: string
+): Promise<Servicio | null> {
+  const idNumerico = Number(id);
+
+  if (!Number.isSafeInteger(idNumerico) || idNumerico <= 0) {
+    return null;
+  }
+
   const [filas] = await pool.query<FilaServicio[]>(
-    "SELECT " + COLUMNAS + " FROM servicios WHERE id = ?",
-    [id]
+    `SELECT ${COLUMNAS}
+     FROM servicios
+     WHERE id = ?`,
+    [idNumerico]
   );
 
   if (filas.length === 0) {
     return null;
   }
+
   return convertirFila(filas[0]);
 }
 
-// ¿Ya hay un servicio activo con ese nombre? (sin importar mayúsculas)
-export async function existeNombre(nombre: string, idIgnorar?: string): Promise<boolean> {
+// Comprobar si existe un servicio con el mismo nombre.
+export async function existeNombre(
+  nombre: string,
+  idIgnorar?: string
+): Promise<boolean> {
   const [filas] = await pool.query<RowDataPacket[]>(
-    "SELECT COUNT(*) AS total FROM servicios WHERE activo = TRUE AND LOWER(nombre) = LOWER(?) AND id <> ?",
-    [nombre, idIgnorar || ""]
+    `SELECT COUNT(*) AS total
+     FROM servicios
+     WHERE LOWER(nombre) = LOWER(?)
+       AND id <> ?`,
+    [nombre, idIgnorar ? Number(idIgnorar) : 0]
   );
+
   return filas[0].total > 0;
 }
 
-// Convierte "Limpieza de motor" en "limpieza-de-motor".
-function crearTexto(nombre: string): string {
-  const texto = nombre
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 40);
-
-  if (texto === "") {
-    return "servicio";
-  }
-  return texto;
-}
-
-// Genera un id legible que no esté repetido (aunque el servicio viejo esté desactivado).
-async function generarId(nombre: string): Promise<string> {
-  const base = crearTexto(nombre);
-  let candidato = base;
-  let numero = 2;
-
-  while ((await obtenerPorId(candidato)) !== null) {
-    candidato = base + "-" + numero;
-    numero = numero + 1;
-  }
-  return candidato;
-}
-
-export async function crear(datos: DatosServicio): Promise<Servicio> {
-  const id = await generarId(datos.nombre);
-
-  await pool.query<ResultSetHeader>(
-    "INSERT INTO servicios (id, nombre, descripcion, precio, minutos, tipo) VALUES (?, ?, ?, ?, ?, ?)",
-    [id, datos.nombre, datos.descripcion, datos.precio, datos.minutos, datos.tipo]
+// Crear un servicio.
+// MySQL genera automáticamente su ID.
+export async function crear(
+  datos: DatosServicio
+): Promise<Servicio> {
+  const [resultado] = await pool.query<ResultSetHeader>(
+    `INSERT INTO servicios (
+      nombre,
+      descripcion,
+      precio,
+      minutos,
+      tipo
+    ) VALUES (?, ?, ?, ?, ?)`,
+    [
+      datos.nombre,
+      datos.descripcion,
+      datos.precio,
+      datos.minutos,
+      datos.tipo,
+    ]
   );
 
-  const creado = await obtenerPorId(id);
+  const idNuevo = resultado.insertId;
+
+  const creado = await obtenerPorId(String(idNuevo));
+
   if (!creado) {
-    throw new Error("No se pudo leer el servicio recién creado.");
+    throw new Error(
+      "No se pudo leer el servicio recién creado."
+    );
   }
+
   return creado;
 }
 
-export async function actualizar(id: string, datos: DatosServicio): Promise<Servicio> {
+// Actualizar los datos de un servicio.
+export async function actualizar(
+  id: string,
+  datos: DatosServicio
+): Promise<Servicio> {
+  const idNumerico = Number(id);
+
+  if (!Number.isSafeInteger(idNumerico) || idNumerico <= 0) {
+    throw new Error("El ID del servicio no es válido.");
+  }
+
   await pool.query<ResultSetHeader>(
-    "UPDATE servicios SET nombre = ?, descripcion = ?, precio = ?, minutos = ?, tipo = ? WHERE id = ?",
-    [datos.nombre, datos.descripcion, datos.precio, datos.minutos, datos.tipo, id]
+    `UPDATE servicios
+     SET nombre = ?,
+         descripcion = ?,
+         precio = ?,
+         minutos = ?,
+         tipo = ?
+     WHERE id = ?`,
+    [
+      datos.nombre,
+      datos.descripcion,
+      datos.precio,
+      datos.minutos,
+      datos.tipo,
+      idNumerico,
+    ]
   );
 
   const actualizado = await obtenerPorId(id);
+
   if (!actualizado) {
-    throw new Error("No se pudo leer el servicio actualizado.");
+    throw new Error(
+      "No se pudo leer el servicio actualizado."
+    );
   }
+
   return actualizado;
 }
 
-// "Quitar" un servicio: se desactiva en vez de borrarse, porque las citas
-// anteriores lo siguen usando (tabla cita_servicios).
-export async function desactivar(id: string): Promise<void> {
-  await pool.query("UPDATE servicios SET activo = FALSE WHERE id = ?", [id]);
+// Desactivar un servicio sin eliminarlo de la base de datos.
+// Las citas anteriores conservan sus servicios asociados.
+export async function desactivar(
+  id: string
+): Promise<void> {
+  const idNumerico = Number(id);
+
+  if (!Number.isSafeInteger(idNumerico) || idNumerico <= 0) {
+    throw new Error("El ID del servicio no es válido.");
+  }
+
+  await pool.query(
+    `UPDATE servicios
+     SET activo = FALSE
+     WHERE id = ?`,
+    [idNumerico]
+  );
 }

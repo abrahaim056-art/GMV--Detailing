@@ -4,7 +4,7 @@ import { Vehiculo } from "../types/usuario";
 
 interface FilaVehiculo extends RowDataPacket {
   id: number;
-  usuario_id: number;
+  cliente_id: number;
   descripcion: string;
   categoria: string;
 }
@@ -12,41 +12,62 @@ interface FilaVehiculo extends RowDataPacket {
 function convertirFila(fila: FilaVehiculo): Vehiculo {
   return {
     id: fila.id,
-    usuarioId: fila.usuario_id,
+    clienteId: fila.cliente_id,
     descripcion: fila.descripcion,
     categoria: fila.categoria,
   };
 }
 
-export async function obtenerPorUsuario(usuarioId: number): Promise<Vehiculo[]> {
+// Obtener los vehículos activos de un cliente.
+export async function obtenerPorUsuario(
+  clienteId: number
+): Promise<Vehiculo[]> {
   const [filas] = await pool.query<FilaVehiculo[]>(
-    "SELECT id, usuario_id, descripcion, categoria FROM vehiculos WHERE usuario_id = ? ORDER BY id",
-    [usuarioId]
+    `SELECT id, cliente_id, descripcion, categoria
+     FROM vehiculos
+     WHERE cliente_id = ?
+       AND activo = TRUE
+     ORDER BY id`,
+    [clienteId]
   );
 
-  const vehiculos: Vehiculo[] = [];
-  for (const fila of filas) {
-    vehiculos.push(convertirFila(fila));
-  }
-  return vehiculos;
+  return filas.map(convertirFila);
 }
 
-export async function obtenerPorId(id: number): Promise<Vehiculo | null> {
+// Obtener un vehículo por su ID.
+export async function obtenerPorId(
+  id: number
+): Promise<Vehiculo | null> {
   const [filas] = await pool.query<FilaVehiculo[]>(
-    "SELECT id, usuario_id, descripcion, categoria FROM vehiculos WHERE id = ?",
+    `SELECT id, cliente_id, descripcion, categoria
+     FROM vehiculos
+     WHERE id = ?
+       AND activo = TRUE`,
     [id]
   );
 
   if (filas.length === 0) {
     return null;
   }
+
   return convertirFila(filas[0]);
 }
 
-export async function crear(usuarioId: number, descripcion: string, categoria: string): Promise<number> {
+// Registrar un vehículo asociado a un cliente.
+export async function crear(
+  clienteId: number,
+  descripcion: string,
+  categoria: string
+): Promise<number> {
   const [resultado] = await pool.query<ResultSetHeader>(
-    "INSERT INTO vehiculos (usuario_id, descripcion, categoria) VALUES (?, ?, ?)",
-    [usuarioId, descripcion, categoria]
+    `INSERT INTO vehiculos (
+      cliente_id,
+      descripcion,
+      categoria,
+      activo
+    ) VALUES (?, ?, ?, TRUE)`,
+    [clienteId, descripcion, categoria]
   );
+
   return resultado.insertId;
 }

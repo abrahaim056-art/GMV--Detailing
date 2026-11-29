@@ -1,43 +1,51 @@
 import { ResultSetHeader, RowDataPacket } from "mysql2";
 import { pool } from "../config/database";
-import { Rol, Usuario, UsuarioConClave } from "../types/usuario";
+import { Usuario, UsuarioConClave } from "../types/usuario";
 
 interface FilaUsuario extends RowDataPacket {
   id: number;
   nombre: string;
-  telefono: string | null;
   correo: string;
   contrasena_hash: string;
-  rol: Rol;
+  activo: number;
 }
 
 function convertirFila(fila: FilaUsuario): UsuarioConClave {
   return {
     id: fila.id,
     nombre: fila.nombre,
-    telefono: fila.telefono || "",
     correo: fila.correo,
-    rol: fila.rol,
     contrasenaHash: fila.contrasena_hash,
+    activo: Boolean(fila.activo),
   };
 }
 
-export async function buscarPorCorreo(correo: string): Promise<UsuarioConClave | null> {
+// Buscar encargado por correo electrónico.
+export async function buscarPorCorreo(
+  correo: string
+): Promise<UsuarioConClave | null> {
   const [filas] = await pool.query<FilaUsuario[]>(
-    "SELECT id, nombre, telefono, correo, contrasena_hash, rol FROM usuarios WHERE correo = ?",
+    `SELECT id, nombre, correo, contrasena_hash, activo
+     FROM encargados
+     WHERE correo = ? AND activo = 1`,
     [correo]
   );
 
   if (filas.length === 0) {
     return null;
   }
+
   return convertirFila(filas[0]);
 }
 
-// Devuelve el usuario sin la contraseña.
-export async function buscarPorId(id: number): Promise<Usuario | null> {
+// Buscar encargado por ID sin devolver la contraseña.
+export async function buscarPorId(
+  id: number
+): Promise<Usuario | null> {
   const [filas] = await pool.query<FilaUsuario[]>(
-    "SELECT id, nombre, telefono, correo, contrasena_hash, rol FROM usuarios WHERE id = ?",
+    `SELECT id, nombre, correo, activo
+     FROM encargados
+     WHERE id = ? AND activo = 1`,
     [id]
   );
 
@@ -45,26 +53,33 @@ export async function buscarPorId(id: number): Promise<Usuario | null> {
     return null;
   }
 
-  const completo = convertirFila(filas[0]);
   return {
-    id: completo.id,
-    nombre: completo.nombre,
-    telefono: completo.telefono,
-    correo: completo.correo,
-    rol: completo.rol,
+    id: filas[0].id,
+    nombre: filas[0].nombre,
+    correo: filas[0].correo,
+    activo: Boolean(filas[0].activo),
   };
 }
 
+// Crear un nuevo encargado.
 export async function crear(datos: {
   nombre: string;
-  telefono: string;
   correo: string;
   contrasenaHash: string;
-  rol: Rol;
 }): Promise<number> {
   const [resultado] = await pool.query<ResultSetHeader>(
-    "INSERT INTO usuarios (nombre, telefono, correo, contrasena_hash, rol) VALUES (?, ?, ?, ?, ?)",
-    [datos.nombre, datos.telefono, datos.correo, datos.contrasenaHash, datos.rol]
+    `INSERT INTO encargados (
+      nombre,
+      correo,
+      contrasena_hash,
+      activo
+    ) VALUES (?, ?, ?, 1)`,
+    [
+      datos.nombre,
+      datos.correo,
+      datos.contrasenaHash,
+    ]
   );
+
   return resultado.insertId;
 }

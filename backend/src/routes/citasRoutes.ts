@@ -9,8 +9,6 @@ import { requerirSesion } from "../middleware/autenticacion";
 
 const router = Router();
 
-// Todas las rutas de citas necesitan sesión.
-// Qué puede hacer cada rol se revisa dentro del controlador.
 router.use(requerirSesion);
 
 router.get("/", listarCitas);

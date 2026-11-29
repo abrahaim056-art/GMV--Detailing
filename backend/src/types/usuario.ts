@@ -3,9 +3,8 @@ export type Rol = "cliente" | "encargado";
 export interface Usuario {
   id: number;
   nombre: string;
-  telefono: string;
   correo: string;
-  rol: Rol;
+  activo: boolean;
 }
 
 export interface UsuarioConClave extends Usuario {
@@ -20,7 +19,7 @@ export interface DatosToken {
 
 export interface Vehiculo {
   id: number;
-  usuarioId: number;
+  clienteId: number;
   descripcion: string;
   categoria: string;
 }

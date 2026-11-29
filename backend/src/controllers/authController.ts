@@ -1,96 +1,109 @@
 import { PeticionAutenticada } from "../middleware/autenticacion";
 import * as usuariosRepository from "../repositories/usuariosRepository";
-import { cifrar, comparar } from "../utils/contrasenas";
+import { comparar } from "../utils/contrasenas";
 import { asyncHandler } from "../utils/asyncHandler";
 import { crearToken } from "../utils/token";
-import { validarInicioSesion, validarRegistro } from "../utils/reglasUsuarios";
+import { validarInicioSesion } from "../utils/reglasUsuarios";
 
-// Registro: siempre crea una cuenta con rol "cliente".
-// El rol nunca se toma de lo que manda la persona.
-export const registrar = asyncHandler(async (req, res) => {
-  const datos = req.body;
-
-  const errores = validarRegistro(datos);
-  if (errores.length > 0) {
-    res.status(400).json({ mensaje: "Hay datos incorrectos.", errores: errores });
-    return;
-  }
-
-  const correo = datos.correo.trim().toLowerCase();
-
-  const existente = await usuariosRepository.buscarPorCorreo(correo);
-  if (existente) {
-    res.status(409).json({ mensaje: "Ya existe una cuenta con ese correo." });
-    return;
-  }
-
-  const contrasenaHash = await cifrar(datos.contrasena);
-  const idNuevo = await usuariosRepository.crear({
-    nombre: datos.nombre.trim(),
-    telefono: datos.telefono.trim(),
-    correo: correo,
-    contrasenaHash: contrasenaHash,
-    rol: "cliente",
+// El registro público de encargados no está permitido.
+export const registrar = asyncHandler(async (_req, res) => {
+  res.status(403).json({
+    mensaje: "El registro público de encargados no está permitido.",
   });
-
-  const usuario = await usuariosRepository.buscarPorId(idNuevo);
-  if (!usuario) {
-    res.status(500).json({ mensaje: "No se pudo crear la cuenta." });
-    return;
-  }
-
-  const token = crearToken({ id: usuario.id, rol: usuario.rol });
-  res.status(201).json({ token: token, usuario: usuario });
 });
 
+// Inicio de sesión de encargados.
 export const iniciarSesion = asyncHandler(async (req, res) => {
   const datos = req.body;
 
   const errores = validarInicioSesion(datos);
+
   if (errores.length > 0) {
-    res.status(400).json({ mensaje: "Hay datos incorrectos.", errores: errores });
+    res.status(400).json({
+      mensaje: "Hay datos incorrectos.",
+      errores: errores,
+    });
     return;
   }
 
   const correo = datos.correo.trim().toLowerCase();
-  const usuarioConClave = await usuariosRepository.buscarPorCorreo(correo);
 
-  // El mismo mensaje para correo o contraseña incorrectos: así no se revela cuál falló.
+  const usuarioConClave =
+    await usuariosRepository.buscarPorCorreo(correo);
+
+  // Verificar que exista el encargado.
   if (!usuarioConClave) {
-    res.status(401).json({ mensaje: "El correo o la contraseña no son correctos." });
+    res.status(401).json({
+      mensaje: "El correo o la contraseña no son correctos.",
+    });
     return;
   }
 
-  const coincide = await comparar(datos.contrasena, usuarioConClave.contrasenaHash);
+  // Comparar la contraseña.
+  const coincide = await comparar(
+    datos.contrasena,
+    usuarioConClave.contrasenaHash
+  );
+
   if (!coincide) {
-    res.status(401).json({ mensaje: "El correo o la contraseña no son correctos." });
+    res.status(401).json({
+      mensaje: "El correo o la contraseña no son correctos.",
+    });
     return;
   }
 
-  const token = crearToken({ id: usuarioConClave.id, rol: usuarioConClave.rol });
+  // Generar el token del encargado.
+  const token = crearToken({
+    id: usuarioConClave.id,
+    rol: "encargado",
+  });
+
+  // Enviar los datos sin incluir la contraseña.
   res.json({
     token: token,
     usuario: {
       id: usuarioConClave.id,
       nombre: usuarioConClave.nombre,
-      telefono: usuarioConClave.telefono,
       correo: usuarioConClave.correo,
-      rol: usuarioConClave.rol,
+      activo: usuarioConClave.activo,
+      rol: "encargado",
     },
   });
 });
 
-// Devuelve los datos de quien tiene la sesión iniciada.
-export const obtenerPerfil = asyncHandler<PeticionAutenticada>(async (req, res) => {
-  if (!req.usuario) {
-    res.status(401).json({ mensaje: "Necesitas iniciar sesión." });
-    return;
-  }
+// Obtener el perfil del encargado autenticado.
+export const obtenerPerfil =
+  asyncHandler<PeticionAutenticada>(async (req, res) => {
+    if (!req.usuario) {
+      res.status(401).json({
+        mensaje: "Necesitas iniciar sesión.",
+      });
+      return;
+    }
 
-  const usuario = await usuariosRepository.buscarPorId(req.usuario.id);
-  if (!usuario) {
-    res.status(404).json({ mensaje: "No encontramos tu cuenta." });
-    return;
-  }
-  res.json(usuario);
-});
+    // Verificar que la sesión corresponda a un encargado.
+    if (req.usuario.rol !== "encargado") {
+      res.status(403).json({
+        mensaje: "No tienes permisos para acceder.",
+      });
+      return;
+    }
+
+    const usuario =
+      await usuariosRepository.buscarPorId(req.usuario.id);
+
+    if (!usuario) {
+      res.status(404).json({
+        mensaje: "No encontramos tu cuenta.",
+      });
+      return;
+    }
+
+    res.json({
+      id: usuario.id,
+      nombre: usuario.nombre,
+      correo: usuario.correo,
+      activo: usuario.activo,
+      rol: "encargado",
+    });
+  });
