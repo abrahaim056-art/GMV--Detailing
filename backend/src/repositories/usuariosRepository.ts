@@ -83,3 +83,13 @@ export async function crear(datos: {
 
   return resultado.insertId;
 }
+
+// ¿Ya existe una cuenta con ese correo? Cuenta también las inactivas,
+// porque la base de datos no permite repetir correos.
+export async function existeCorreo(correo: string): Promise<boolean> {
+  const [filas] = await pool.query<RowDataPacket[]>(
+    "SELECT COUNT(*) AS total FROM encargados WHERE correo = ?",
+    [correo]
+  );
+  return filas[0].total > 0;
+}

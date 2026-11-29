@@ -26,3 +26,18 @@ export async function iniciarSesion(correo: string, contrasena: string): Promise
 export function cerrarSesion() {
   guardarToken("");
 }
+
+export interface DatosRegistro {
+  nombre: string;
+  correo: string;
+  contrasena: string;
+  codigo: string; // código de registro que da el negocio
+}
+
+// Crea la cuenta de un encargado nuevo (POST /api/auth/registro).
+export function registrarEncargado(datos: DatosRegistro): Promise<unknown> {
+  return pedir<unknown>("/auth/registro", {
+    method: "POST",
+    body: JSON.stringify(datos),
+  });
+}

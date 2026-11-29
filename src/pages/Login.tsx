@@ -4,15 +4,13 @@ import CampoTexto from "../components/CampoTexto";
 import Boton from "../components/Boton";
 import Mensaje from "../components/Mensaje";
 import Logo from "../components/Logo";
+import FormularioRegistro from "../components/FormularioRegistro";
 import { cerrarSesion, iniciarSesion } from "../services/authApi";
  
 interface LoginProps {
   onIngresar: () => void;
 }
  
-// Cuenta de prueba: se crea con  npm run crear-encargado -- "Administrador GMV" admin@gmv.com 1234
-const CORREO_DEMO = "admin@gmv.com";
-const CONTRASENA_DEMO = "1234";
  
 function Login({ onIngresar }: LoginProps) {
   const navigate = useNavigate();
@@ -22,6 +20,8 @@ function Login({ onIngresar }: LoginProps) {
   const [errorContrasena, setErrorContrasena] = useState("");
   const [errorGeneral, setErrorGeneral] = useState("");
   const [cargando, setCargando] = useState(false);
+  // "entrar" = inicio de sesión, "registro" = crear cuenta nueva
+  const [modo, setModo] = useState<"entrar" | "registro">("entrar");
  
   async function manejarEnvio(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -77,9 +77,14 @@ function Login({ onIngresar }: LoginProps) {
       <div className="w-full max-w-md rounded-3xl bg-white p-8">
         <h1 className="text-2xl font-extrabold text-gmv-negro">GMV Detailing Services</h1>
         <p className="mb-6 mt-1 text-sm text-gmv-gris">
-          Panel para el encargado del negocio.
+          {modo === "entrar"
+            ? "Panel para el encargado del negocio."
+            : "Crea tu cuenta de encargado para entrar al panel."}
         </p>
  
+        {modo === "registro" && <FormularioRegistro onIngresar={onIngresar} />}
+ 
+        {modo === "entrar" && (
         <form onSubmit={manejarEnvio} noValidate className="flex flex-col gap-4">
           <CampoTexto
             id="correo"
@@ -104,9 +109,17 @@ function Login({ onIngresar }: LoginProps) {
             {cargando ? "Ingresando..." : "Ingresar al panel"}
           </Boton>
         </form>
+        )}
  
-        <p className="mt-4 text-center text-xs text-gray-500">
-          Datos de prueba: {CORREO_DEMO} / {CONTRASENA_DEMO}
+        <p className="mt-5 text-center text-sm text-gmv-gris">
+          {modo === "entrar" ? "¿Aún no tienes cuenta? " : "¿Ya tienes cuenta? "}
+          <button
+            type="button"
+            onClick={() => setModo(modo === "entrar" ? "registro" : "entrar")}
+            className="font-bold text-gmv-negro underline decoration-gmv-dorado decoration-2 underline-offset-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-gmv-dorado"
+          >
+            {modo === "entrar" ? "Regístrate" : "Inicia sesión"}
+          </button>
         </p>
       </div>
     </main>
