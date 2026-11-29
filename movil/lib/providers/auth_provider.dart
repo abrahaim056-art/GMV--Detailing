@@ -3,76 +3,182 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 class AuthProvider extends ChangeNotifier {
-  // Android emulador: 'http://10.0.2.2:3000/api'
-  static const String baseUrl = 'http://10.0.2.2:3000/api';
+  // URL para el emulador de Android.
+  static const String baseUrl =
+      'http://10.0.2.2:3000/api/auth/clientes';
 
   bool isGuest = true;
+
+  int? clienteId;
   String? nombre;
+  String? telefono;
   String? email;
   String? token;
 
-  bool get isLoggedIn => !isGuest;
+  bool get isLoggedIn =>
+      !isGuest && token != null && token!.isNotEmpty;
 
-  /// Devuelve null si todo salió bien, o el mensaje de error.
-  Future<String?> login(String email, String password) async {
+  // ==========================================
+  // INICIAR SESIÓN
+  // ==========================================
+
+  Future<String?> login(
+    String email,
+    String password,
+  ) async {
     try {
       final res = await http.post(
-        Uri.parse('$baseUrl/login'),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode({'email': email, 'password': password}),
-      );
-      final data = json.decode(res.body);
+        Uri.parse('$baseUrl/iniciar-sesion'),
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({
+          'correo': email.trim().toLowerCase(),
+          'contrasena': password,
+        }),
+      ).timeout(const Duration(seconds: 15));
+
+      final data = _decodificarRespuesta(res.body);
 
       if (res.statusCode == 200) {
-        _setUser(data);
-        return null;
+        return _setUser(data);
       }
-      return data['mensaje'] ?? 'Credenciales incorrectas';
+
+      if (res.statusCode == 404) {
+        return 'La ruta de inicio de sesión no existe.';
+      }
+
+      return data['mensaje']?.toString() ??
+          'Credenciales incorrectas.';
     } catch (e) {
-      return 'No se pudo conectar con el servidor';
+      debugPrint('Error de conexión en login: ${e.runtimeType}');
+
+      return 'No se pudo conectar con el servidor.';
     }
   }
 
+  // ==========================================
+  // REGISTRAR CLIENTE
+  // ==========================================
+
   Future<String?> register(
-      String nombre, String telefono, String email, String password) async {
+    String nombre,
+    String telefono,
+    String email,
+    String password,
+  ) async {
     try {
       final res = await http.post(
         Uri.parse('$baseUrl/registro'),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode({
-          'nombre': nombre,
-          'telefono': telefono,
-          'email': email,
-          'password': password,
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({
+          'nombre': nombre.trim(),
+          'telefono': telefono.trim(),
+          'correo': email.trim().toLowerCase(),
+          'contrasena': password,
         }),
-      );
-      final data = json.decode(res.body);
+      ).timeout(const Duration(seconds: 15));
 
-      if (res.statusCode == 200 || res.statusCode == 201) {
-        _setUser(data);
-        return null;
+      final data = _decodificarRespuesta(res.body);
+
+      if (res.statusCode == 200 ||
+          res.statusCode == 201) {
+        return _setUser(data);
       }
-      return data['mensaje'] ?? 'No se pudo crear la cuenta';
+
+      if (res.statusCode == 404) {
+        return 'La ruta de registro no existe.';
+      }
+
+      return data['mensaje']?.toString() ??
+          'No se pudo crear la cuenta.';
     } catch (e) {
-      return 'No se pudo conectar con el servidor';
+      debugPrint('Error de conexión en registro: ${e.runtimeType}');
+
+      return 'No se pudo conectar con el servidor.';
     }
   }
 
+  // ==========================================
+  // DECODIFICAR RESPUESTA
+  // ==========================================
+
+  Map<String, dynamic> _decodificarRespuesta(
+    String body,
+  ) {
+    try {
+      final data = jsonDecode(body);
+
+      if (data is Map<String, dynamic>) {
+        return data;
+      }
+    } catch (_) {
+      return {};
+    }
+
+    return {};
+  }
+
+  // ==========================================
+  // GUARDAR DATOS DE SESIÓN
+  // ==========================================
+
+  String? _setUser(Map<String, dynamic> data) {
+    final usuario = data['usuario'];
+    final tokenRecibido = data['token'];
+
+    if (usuario is! Map<String, dynamic> ||
+        tokenRecibido is! String ||
+        tokenRecibido.isEmpty) {
+      return 'La respuesta del servidor no es válida.';
+    }
+
+    if (usuario['rol'] != 'cliente') {
+      return 'Esta cuenta no tiene acceso a la aplicación.';
+    }
+
+    final id = int.tryParse(usuario['id'].toString());
+
+    if (id == null || id <= 0) {
+      return 'El identificador del cliente no es válido.';
+    }
+
+    clienteId = id;
+    nombre = usuario['nombre']?.toString();
+    telefono = usuario['telefono']?.toString();
+    email = usuario['correo']?.toString();
+    token = tokenRecibido;
+
+    isGuest = false;
+
+    notifyListeners();
+
+    return null;
+  }
+
+  // ==========================================
+  // ACCEDER COMO INVITADO
+  // ==========================================
+
   void loginAsGuest() {
     isGuest = true;
+
+    clienteId = null;
     nombre = null;
+    telefono = null;
     email = null;
     token = null;
+
     notifyListeners();
   }
 
-  void logout() => loginAsGuest();
+  // ==========================================
+  // CERRAR SESIÓN
+  // ==========================================
 
-  void _setUser(Map<String, dynamic> data) {
-    isGuest = false;
-    nombre = data['nombre'];
-    email = data['email'];
-    token = data['token'];
-    notifyListeners();
+  void logout() {
+    loginAsGuest();
   }
 }
