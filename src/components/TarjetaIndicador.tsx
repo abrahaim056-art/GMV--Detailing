@@ -15,7 +15,7 @@ function TarjetaIndicador({ titulo, valor, descripcion, oscura = false }: Tarjet
   if (oscura) {
     tarjeta = "rounded-2xl border border-gmv-negro bg-gmv-negro p-5";
     colorTitulo = "text-gray-200";
-    colorValor = "text-gmv-dorado";
+    colorValor = "text-gmv-acento";
     colorTexto = "text-gray-400";
   }
  

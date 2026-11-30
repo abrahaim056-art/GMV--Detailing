@@ -182,7 +182,7 @@ class _PerfilScreenState extends State<PerfilScreen> {
       padding: const EdgeInsets.all(24),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF1B1B1B), Color(0xFF353126)],
+          colors: [Color(0xFF1B1B1B), Color(0xFF3A3A3A)],
         ),
         borderRadius: BorderRadius.vertical(
           bottom: Radius.circular(22),
@@ -202,7 +202,7 @@ class _PerfilScreenState extends State<PerfilScreen> {
                   borderRadius: BorderRadius.circular(18),
                 ),
                 child: texto(iniciales(auth.nombre),
-                    size: 28, color: gold, bold: true),
+                    size: 28, color: accent, bold: true),
               ),
               const Positioned(
                 right: 2,
@@ -216,7 +216,7 @@ class _PerfilScreenState extends State<PerfilScreen> {
               color: Colors.white, size: 22, bold: true),
           const SizedBox(height: 8),
           tarjeta(
-            texto('Cliente', color: gold, size: 11, bold: true),
+            texto('Cliente', color: accent, size: 11, bold: true),
             color: Colors.white12,
             padding: 7,
           ),
@@ -347,8 +347,8 @@ class _PerfilScreenState extends State<PerfilScreen> {
         icon: const Icon(Icons.logout, size: 19),
         label: const Text('Cerrar sesión'),
         style: OutlinedButton.styleFrom(
-          foregroundColor: const Color(0xFFC81940),
-          side: const BorderSide(color: Color(0xFFC81940)),
+          foregroundColor: const Color(0xFF8B0000),
+          side: const BorderSide(color: Color(0xFF8B0000)),
           backgroundColor: Colors.white,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(9),
@@ -366,7 +366,7 @@ class _PerfilScreenState extends State<PerfilScreen> {
           const SizedBox(height: 40),
           const CircleAvatar(
             radius: 45,
-            backgroundColor: Color(0xFFF1E8CB),
+            backgroundColor: Color(0xFFF1F1F1),
             child: Icon(Icons.person_outline, color: gold, size: 48),
           ),
           const SizedBox(height: 20),

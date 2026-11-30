@@ -2,7 +2,7 @@ interface LogoProps {
   tamano?: number;
 }
  
-// Icono sencillo de un auto con destello, en dorado.
+// Icono sencillo de un auto con destello, en rojo.
 function Logo({ tamano = 30 }: LogoProps) {
   return (
     <svg
@@ -10,7 +10,7 @@ function Logo({ tamano = 30 }: LogoProps) {
       height={tamano}
       viewBox="0 0 24 24"
       fill="none"
-      stroke="#c9a227"
+      stroke="#df0000"
       strokeWidth="1.8"
       strokeLinecap="round"
       strokeLinejoin="round"

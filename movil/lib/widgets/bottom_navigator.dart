@@ -10,7 +10,7 @@ class BottomNavigation extends StatelessWidget {
     required this.onTap,
   });
 
-  static const Color primaryGold = Color(0xFFC89B27);
+  static const Color primaryGold = Color(0xFFC00000);
 
   @override
   Widget build(BuildContext context) {

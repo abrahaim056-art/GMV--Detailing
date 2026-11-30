@@ -295,7 +295,7 @@ function NuevaCita({ citas, servicios, onGuardar }: NuevaCitaProps) {
                     >
                       {servicio.descripcion}
                     </span>
-                    <span className={"font-extrabold " + (oscuro ? "text-gmv-dorado" : "")}>
+                    <span className={"font-extrabold " + (oscuro ? "text-gmv-acento" : "")}>
                       {servicio.minutos} min · ${servicio.precio}
                     </span>
                   </label>
@@ -398,7 +398,7 @@ function NuevaCita({ citas, servicios, onGuardar }: NuevaCitaProps) {
                     className={
                       "cursor-pointer rounded-full border-[1.5px] px-4 py-2 text-sm focus-within:ring-2 focus-within:ring-gmv-dorado " +
                       (elegida
-                        ? "border-gmv-dorado bg-gmv-dorado font-bold"
+                        ? "border-gmv-dorado bg-gmv-dorado font-bold text-white"
                         : "border-gray-300 bg-white")
                     }
                   >
@@ -447,7 +447,7 @@ function NuevaCita({ citas, servicios, onGuardar }: NuevaCitaProps) {
                   const elegido = hora === horario;
 
                   let colores = "cursor-pointer border-gray-300 bg-white";
-                  if (elegido) colores = "cursor-pointer border-gmv-dorado bg-gmv-dorado font-bold";
+                  if (elegido) colores = "cursor-pointer border-gmv-dorado bg-gmv-dorado font-bold text-white";
                   if (ocupado)
                     colores = "cursor-not-allowed border-dashed border-gray-300 bg-gray-100 text-gray-400";
 
@@ -496,7 +496,7 @@ function NuevaCita({ citas, servicios, onGuardar }: NuevaCitaProps) {
 
         {/* Resumen de la cita (tarjeta negra) */}
         <aside aria-label="Resumen de la cita" className="rounded-2xl bg-gmv-negro p-6 text-white">
-          <h2 className="mb-3 font-bold text-gmv-dorado">Resumen de la cita</h2>
+          <h2 className="mb-3 font-bold text-gmv-acento">Resumen de la cita</h2>
           <dl className="flex flex-col gap-2 text-sm">
             <div>
               <dt className="text-gray-400">Servicio</dt>
@@ -532,7 +532,7 @@ function NuevaCita({ citas, servicios, onGuardar }: NuevaCitaProps) {
           </dl>
           <div className="mt-4 flex items-baseline justify-between border-t border-gray-700 pt-4">
             <span className="text-gray-400">Total</span>
-            <span className="text-3xl font-extrabold text-gmv-dorado">${totalCita}</span>
+            <span className="text-3xl font-extrabold text-gmv-acento">${totalCita}</span>
           </div>
         </aside>
       </div>

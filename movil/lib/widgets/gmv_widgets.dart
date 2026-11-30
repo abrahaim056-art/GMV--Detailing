@@ -4,10 +4,13 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../providers/auth_provider.dart';
 
-const gold = Color(0xFFC89B27);
+// Paleta del logo: rojo de marca, rojo oscuro, rojo claro (para fondos negros).
+// "gold" es un nombre histórico: ahora es el rojo de marca.
+const gold = Color(0xFFC00000);
+const accent = Color(0xFFFF4D4D);
 const dark = Color(0xFF292D2C);
 const background = Color(0xFFF6F6F6);
-const darkGold = Color(0xFF806609);
+const darkGold = Color(0xFF8B0000);
 
 String get apiUrl =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.android
@@ -141,7 +144,7 @@ Widget botonGMV(String titulo, IconData icono, VoidCallback accion) {
       ),
       style: ElevatedButton.styleFrom(
         backgroundColor: gold,
-        foregroundColor: Colors.black87,
+        foregroundColor: Colors.white,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10),
         ),
@@ -223,7 +226,7 @@ Widget garantiaGMV() {
     Row(
       children: [
         iconoGMV(Icons.verified_outlined,
-            fondo: gold, color: Colors.black87),
+            fondo: gold, color: Colors.white),
         const SizedBox(width: 12),
         Expanded(
           child: Column(

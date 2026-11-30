@@ -22,7 +22,7 @@ function Boton({
  
   let colores = "";
   if (variante === "principal") {
-    colores = "bg-gmv-dorado text-gmv-negro hover:brightness-95";
+    colores = "bg-gmv-dorado text-white hover:brightness-90";
   } else if (variante === "secundario") {
     colores = "border-2 border-gray-300 bg-white text-gmv-negro hover:bg-gray-50";
   } else if (variante === "contornoPeligro") {

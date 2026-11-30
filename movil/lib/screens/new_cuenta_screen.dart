@@ -10,7 +10,7 @@ class NewCuentaScreen extends StatefulWidget {
 }
 
 class _NewCuentaScreenState extends State<NewCuentaScreen> {
-  static const Color primaryGold = Color(0xFFC89B27);
+  static const Color primaryGold = Color(0xFFC00000);
   static const Color darkBackground = Color(0xFF121212);
 
   final nombreController = TextEditingController();
@@ -184,9 +184,9 @@ class _NewCuentaScreenState extends State<NewCuentaScreen> {
                               ? const SizedBox(
                                   height: 20,
                                   width: 20,
-                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
+                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                                 )
-                              : const Text('Crear cuenta', style: TextStyle(color: Colors.black, fontSize: 15, fontWeight: FontWeight.bold)),
+                              : const Text('Crear cuenta', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold)),
                         ),
                       ),
                       const SizedBox(height: 24),

@@ -11,7 +11,7 @@ class LoadingScreen extends StatefulWidget {
 class _LoadingScreenState extends State<LoadingScreen> {
   Timer? _navigationTimer;
 
-  static const Color primaryGold = Color(0xFFC89B27);
+  static const Color primaryGold = Color(0xFFC00000);
   static const Color darkBackground = Color(0xFF121212);
 
   @override

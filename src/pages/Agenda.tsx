@@ -54,7 +54,7 @@ function Agenda({ citas }: AgendaProps) {
         <h1 className="text-3xl font-extrabold text-gmv-negro">Agenda de citas</h1>
         <Link
           to="/citas/nueva"
-          className="rounded-xl bg-gmv-dorado px-5 py-3 text-sm font-bold text-gmv-negro hover:brightness-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-gmv-dorado"
+          className="rounded-xl bg-gmv-dorado px-5 py-3 text-sm font-bold text-white hover:brightness-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-gmv-dorado"
         >
           Registrar cita nueva
         </Link>

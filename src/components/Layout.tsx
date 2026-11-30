@@ -24,7 +24,7 @@ function Layout({ sesion, onSalir }: LayoutProps) {
     const base =
       "rounded-xl px-4 py-2 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-white";
     if (activo) {
-      return base + " bg-gmv-dorado font-bold text-gmv-negro";
+      return base + " bg-gmv-dorado font-bold text-white";
     }
     return base + " text-gray-300 hover:text-white";
   }

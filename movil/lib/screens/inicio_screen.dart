@@ -166,7 +166,7 @@ class _HomeScreenState extends State<HomeScreen> {
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          texto('● MODO INVITADO', color: gold, bold: true, size: 12),
+          texto('● MODO INVITADO', color: accent, bold: true, size: 12),
           const SizedBox(height: 14),
           texto('Explora nuestros servicios',
               color: Colors.white, size: 20, bold: true),
@@ -194,13 +194,13 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               Expanded(
                 child: texto('● TU PRÓXIMA CITA',
-                    size: 11, color: gold, bold: true),
+                    size: 11, color: accent, bold: true),
               ),
               if (cita != null && errorCitas == null)
                 tarjeta(
                   texto('${cita['estado']}'.toUpperCase(),
                       size: 10, bold: true),
-                  color: const Color(0xFFECEAE0),
+                  color: const Color(0xFFEAEAEA),
                   padding: 8,
                 ),
             ],
@@ -255,7 +255,7 @@ class _HomeScreenState extends State<HomeScreen> {
               label: Text(cita == null ? 'Consultar mis citas' : 'Ver detalle'),
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.white12,
-                foregroundColor: const Color(0xFFF1D17C),
+                foregroundColor: Colors.white,
                 elevation: 0,
               ),
             ),

@@ -1,15 +1,17 @@
 @import "tailwindcss";
  
-/* Sistema visual del proyecto (negro, blanco, dorado, rojo y grises).
-   Es el mismo de la app móvil. Se usan como: bg-gmv-dorado, text-gmv-negro, etc. */
+/* Sistema visual del proyecto: paleta del logo (rojo, negro, grises y blanco).
+   Es el mismo de la app móvil. Se usan como: bg-gmv-dorado, text-gmv-negro, etc.
+   OJO: "gmv-dorado" es un nombre histórico y ahora es el ROJO de marca. */
 @theme {
   --color-gmv-negro: #111111;
-  --color-gmv-dorado: #c9a227;
-  --color-gmv-rojo: #c8102e;
+  --color-gmv-dorado: #c00000; /* rojo de marca (botones, resaltados) */
+  --color-gmv-rojo: #8b0000; /* rojo oscuro: errores y acciones peligrosas */
   --color-gmv-gris: #4a4a4a;
   --color-gmv-borde: #e5e5e5;
-  --color-gmv-crema: #fbf5df;
+  --color-gmv-crema: #f3f3f3; /* gris claro de fondo */
   --color-gmv-rosa: #fadbdf;
+  --color-gmv-acento: #ff4d4d; /* rojo claro: textos sobre fondo negro */
 }
  
 body {

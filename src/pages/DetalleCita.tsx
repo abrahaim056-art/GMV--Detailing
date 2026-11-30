@@ -164,7 +164,7 @@ function DetalleCita({ citas, onCambiarEstado }: DetalleCitaProps) {
                         className={
                           "mx-auto flex h-8 w-8 items-center justify-center rounded-full border-[3px] text-sm font-bold " +
                           (completado
-                            ? "border-gmv-dorado bg-gmv-dorado"
+                            ? "border-gmv-dorado bg-gmv-dorado text-white"
                             : "border-gray-300 bg-white")
                         }
                       >

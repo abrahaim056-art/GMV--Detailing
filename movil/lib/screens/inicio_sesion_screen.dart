@@ -16,7 +16,7 @@ class LoginScreenState extends State<LoginScreen> {
   bool isLoading = false;
   String? errorMessage;
 
-  static const primaryGold = Color(0xFFC89B27);
+  static const primaryGold = Color(0xFFC00000);
   static const darkBackground = Color(0xFF121212);
 
   @override
@@ -164,9 +164,9 @@ class LoginScreenState extends State<LoginScreen> {
                               ? const SizedBox(
                                   height: 20,
                                   width: 20,
-                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
+                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                                 )
-                              : const Text('Iniciar sesión', style: TextStyle(color: Colors.black, fontSize: 15, fontWeight: FontWeight.bold)),
+                              : const Text('Iniciar sesión', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold)),
                         ),
                       ),
                       const SizedBox(height: 12),

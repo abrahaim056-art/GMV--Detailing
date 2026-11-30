@@ -137,7 +137,7 @@ class _MisCitasScreenState extends State<MisCitasScreen> {
           : FloatingActionButton.extended(
               onPressed: agendar,
               backgroundColor: gold,
-              foregroundColor: Colors.black87,
+              foregroundColor: Colors.white,
               icon: const Icon(Icons.add),
               label: const Text(
                 'Agendar',
@@ -252,6 +252,7 @@ class _MisCitasScreenState extends State<MisCitasScreen> {
                 '$cantidad',
                 size: 10,
                 bold: true,
+                color: seleccionada ? Colors.white : Colors.black87,
               ),
             ),
           ],
@@ -311,7 +312,7 @@ class _MisCitasScreenState extends State<MisCitasScreen> {
                   children: [
                     iconoGMV(
                       Icons.directions_car_outlined,
-                      fondo: const Color(0xFFF6F1E4),
+                      fondo: const Color(0xFFF3F3F3),
                       size: 46,
                     ),
                     const SizedBox(width: 12),
@@ -359,7 +360,7 @@ class _MisCitasScreenState extends State<MisCitasScreen> {
       ),
       child: texto(
         estado.toUpperCase(),
-        color: entregado ? gold : color,
+        color: entregado ? accent : color,
         size: 9,
         bold: true,
       ),

@@ -7,7 +7,7 @@ interface MensajeProps {
 function Mensaje({ tipo, texto }: MensajeProps) {
   let colores = "";
   if (tipo === "exito") {
-    colores = "border-gmv-dorado bg-gmv-crema text-gmv-negro";
+    colores = "border-gmv-negro bg-gmv-crema text-gmv-negro";
   } else if (tipo === "error") {
     colores = "border-gmv-rojo bg-gmv-rosa text-gmv-rojo";
   } else {

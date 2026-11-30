@@ -16,13 +16,13 @@ function EtiquetaEstado({ estado }: EtiquetaEstadoProps) {
       colores = "bg-gmv-gris text-white";
       break;
     case "En proceso":
-      colores = "bg-gmv-dorado text-gmv-negro";
+      colores = "bg-gmv-dorado text-white";
       break;
     case "Terminado":
       colores = "border border-gmv-dorado bg-white text-gmv-negro";
       break;
     case "Entregado":
-      colores = "bg-gmv-negro text-gmv-dorado";
+      colores = "bg-gmv-negro text-white";
       break;
     case "No se presentó":
       colores = "bg-gmv-rosa text-gmv-rojo";
