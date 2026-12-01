@@ -1,28 +1,24 @@
 interface LogoProps {
   tamano?: number;
 }
- 
-// Icono sencillo de un auto con destello, en rojo.
+
+// Logo real de GMV Detailing Services (imagen).
+// `tamano` es la altura en px; el ancho se ajusta solo (el logo es rectangular,
+// 563x250, o sea ~2.25 de ancho por cada 1 de alto).
+// Se limita a 90px de alto como máximo para que nunca salga gigante,
+// aunque en algún sitio se le pase un tamano mayor.
 function Logo({ tamano = 30 }: LogoProps) {
+  const altura = Math.min(tamano, 90);
+  const ancho = Math.round(altura * 2.25);
   return (
-    <svg
-      width={tamano}
-      height={tamano}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="#df0000"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M3 15v-3l2-5h10l2 5v3" />
-      <path d="M3 15h14" />
-      <circle cx="7" cy="17" r="1.6" />
-      <circle cx="13" cy="17" r="1.6" />
-      <path d="M20 4v4M18 6h4" />
-    </svg>
+    <img
+      src="/logo-gmv.png"
+      alt="GMV Detailing Services"
+      width={ancho}
+      height={altura}
+      style={{ width: ancho, height: altura, maxWidth: "100%", display: "block" }}
+    />
   );
 }
- 
+
 export default Logo;

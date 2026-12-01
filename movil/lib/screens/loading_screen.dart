@@ -39,15 +39,13 @@ class _LoadingScreenState extends State<LoadingScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              width: 80,
-              height: 80,
-              decoration: BoxDecoration(
-                color: Colors.black,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: primaryGold.withValues(alpha: 0.5), width: 1.5),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: Image.asset(
+                'assets/logo-gmv.png',
+                width: 220,
+                fit: BoxFit.contain,
               ),
-              child: const Icon(Icons.directions_car, size: 40, color: primaryGold),
             ),
             const SizedBox(height: 20),
             const Text(

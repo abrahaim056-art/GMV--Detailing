@@ -66,18 +66,13 @@ class LoginScreenState extends State<LoginScreen> {
           children: [
             const SizedBox(height: 30),
             Center(
-              child: Container(
-                width: 70,
-                height: 70,
-                decoration: BoxDecoration(
-                  color: Colors.black,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: primaryGold.withValues(alpha: 0.5),
-                    width: 1.5,
-                  ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(18),
+                child: Image.asset(
+                  'assets/logo-gmv.png',
+                  width: 180,
+                  fit: BoxFit.contain,
                 ),
-                child: const Icon(Icons.directions_car, color: primaryGold, size: 36),
               ),
             ),
             const SizedBox(height: 16),

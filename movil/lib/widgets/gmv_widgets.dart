@@ -162,7 +162,12 @@ Widget encabezadoGMV(
 }) {
   return Row(
     children: [
-      iconoGMV(Icons.directions_car_outlined, fondo: dark),
+      Image.asset(
+        'assets/logo-gmv.png',
+        width: 64,
+        height: 42,
+        fit: BoxFit.contain,
+      ),
       const SizedBox(width: 10),
       Expanded(
         child: Column(

@@ -70,7 +70,7 @@ function Login({ onIngresar }: LoginProps) {
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-gmv-negro px-4 py-10">
       <div className="mb-6 flex flex-col items-center text-white">
-        <Logo tamano={64} />
+        <Logo tamano={72} />
         <p className="mt-2 text-sm text-gray-400">Tu auto, como nuevo</p>
       </div>
  
