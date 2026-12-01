@@ -84,13 +84,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void navegar(int index) => navegarGMV(context, 0, index);
 
-  void agendar() {
-    if (context.read<AuthProvider>().isGuest) {
-      Navigator.pushReplacementNamed(context, '/login');
-    } else {
-      mostrarAviso(context, 'Agendar cita: próximamente.');
-    }
+  Future<void> agendar() async {
+  await Navigator.pushNamed(context, '/agendar-cita');
+
+  if (mounted && context.read<AuthProvider>().isLoggedIn) {
+    await cargarCitas();
   }
+}
 
   String formatoFecha(dynamic valor) {
     final fecha = DateTime.tryParse('$valor');
@@ -362,27 +362,33 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget catalogoVehiculos() {
-    return InkWell(
-      onTap: () => mostrarAviso(context, 'Catálogo: próximamente.'),
-      child: tarjeta(
-        Row(
-          children: [
-            iconoGMV(Icons.directions_car_outlined),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  texto('Catálogo de vehículos', bold: true),
-                  texto('Consulta los vehículos y categorías disponibles.',
-                      size: 12, color: Colors.grey),
-                ],
-              ),
+  return InkWell(
+    onTap: () => Navigator.pushNamed(
+      context,
+      '/catalogo-vehiculos',
+    ),
+    child: tarjeta(
+      Row(
+        children: [
+          iconoGMV(Icons.directions_car_outlined),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                texto('Catálogo de vehículos', bold: true),
+                texto(
+                  'Consulta las marcas de vehículos disponibles.',
+                  size: 12,
+                  color: Colors.grey,
+                ),
+              ],
             ),
-            const Icon(Icons.chevron_right),
-          ],
-        ),
+          ),
+          const Icon(Icons.chevron_right),
+        ],
       ),
-    );
-  }
+    ),
+  );
+ }
 }

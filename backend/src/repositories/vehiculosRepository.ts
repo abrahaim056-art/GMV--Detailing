@@ -46,11 +46,28 @@ export async function obtenerPorId(
     [id]
   );
 
-  if (filas.length === 0) {
-    return null;
-  }
+  return filas.length > 0
+    ? convertirFila(filas[0])
+    : null;
+}
 
-  return convertirFila(filas[0]);
+// Comprobar si el cliente ya tiene registrado el vehículo.
+export async function existeVehiculo(
+  clienteId: number,
+  descripcion: string,
+  categoria: string
+): Promise<boolean> {
+  const [filas] = await pool.query<RowDataPacket[]>(
+    `SELECT COUNT(*) AS total
+     FROM vehiculos
+     WHERE cliente_id = ?
+       AND LOWER(TRIM(descripcion)) = LOWER(TRIM(?))
+       AND categoria = ?
+       AND activo = TRUE`,
+    [clienteId, descripcion, categoria]
+  );
+
+  return filas[0].total > 0;
 }
 
 // Registrar un vehículo asociado a un cliente.
@@ -66,7 +83,7 @@ export async function crear(
       categoria,
       activo
     ) VALUES (?, ?, ?, TRUE)`,
-    [clienteId, descripcion, categoria]
+    [clienteId, descripcion.trim(), categoria]
   );
 
   return resultado.insertId;

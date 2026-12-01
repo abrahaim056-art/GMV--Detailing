@@ -179,4 +179,46 @@ class AuthProvider extends ChangeNotifier {
   void logout() {
     loginAsGuest();
   }
+  Future<String?> actualizarTelefono(String nuevoTelefono) async {
+  final tokenActual = token;
+
+  if (tokenActual == null) {
+    return 'Necesitas iniciar sesión.';
+  }
+
+  try {
+    final res = await http.patch(
+      Uri.parse('$baseUrl/telefono'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $tokenActual',
+      },
+      body: jsonEncode({
+        'telefono': nuevoTelefono.trim(),
+      }),
+    ).timeout(const Duration(seconds: 15));
+
+    final data = _decodificarRespuesta(res.body);
+
+    if (res.statusCode != 200) {
+      return data['mensaje']?.toString() ??
+          'No se pudo actualizar el teléfono.';
+    }
+
+    if (token != tokenActual) {
+      return 'La sesión ha cambiado.';
+    }
+
+    if (data['telefono'] is! String) {
+      return 'Respuesta del servidor no válida.';
+    }
+
+    telefono = data['telefono'];
+    notifyListeners();
+
+    return null;
+  } catch (e) {
+    return 'No se pudo conectar con el servidor.';
+  }
+}
 }

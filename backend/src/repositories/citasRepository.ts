@@ -217,7 +217,8 @@ export async function existeCitaEnHorario(
 
 // Crear una cita, sus servicios y su historial inicial.
 export async function crear(
-  datos: DatosCitaNueva
+  datos: DatosCitaNueva,
+  esInvitado = false
 ): Promise<number> {
   const conexion = await pool.getConnection();
 
@@ -231,6 +232,25 @@ export async function crear(
     const correo = (datos.correo || "").trim().toLowerCase();
     const telefono = (datos.telefono || "").trim();
     const descripcionVehiculo = datos.vehiculo.trim();
+    // Registrar al invitado sin asociarlo a una cuenta existente.
+if (esInvitado) {
+  const [clienteNuevo] =
+    await conexion.query<ResultSetHeader>(
+      `
+        INSERT INTO clientes (
+          nombre,
+          telefono,
+          correo,
+          contrasena_hash
+        )
+        VALUES (?, ?, ?, NULL)
+      `,
+      [nombre, telefono, correo || null]
+    );
+
+  clienteId = clienteNuevo.insertId;
+  vehiculoId = null;
+}
 
     // Buscar al cliente antes de registrarlo.
     if (clienteId === null) {
@@ -524,4 +544,17 @@ export async function cambiarEstado(
   } finally {
     conexion.release();
   }
+ 
+}
+ export async function crearInvitado(
+  datos: DatosCitaNueva
+): Promise<number> {
+  return crear(
+    {
+      ...datos,
+      usuarioId: null,
+      vehiculoId: null,
+    },
+    true
+  );
 }

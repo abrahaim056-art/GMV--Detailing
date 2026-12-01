@@ -8,6 +8,7 @@ import {
   validarInicioSesion,
   validarRegistro,
 } from "../utils/reglasUsuarios";
+import * as clientesRepository from "../repositories/clientesRepository";
 
 interface FilaCliente extends RowDataPacket {
   id: number;
@@ -197,5 +198,78 @@ export const obtenerPerfilCliente =
       correo: cliente.correo,
       activo: Boolean(cliente.activo),
       rol: "cliente",
+    });
+    
+  });
+  export const actualizarTelefonoCliente =
+  asyncHandler<PeticionAutenticada>(async (req, res) => {
+    if (!req.usuario || req.usuario.rol !== "cliente") {
+      res.status(403).json({ mensaje: "No tienes permisos." });
+      return;
+    }
+
+    const id = req.usuario.id;
+    const telefono = req.body?.telefono;
+
+    if (
+      typeof telefono !== "string" ||
+      !/^\d{10}$/.test(telefono.trim())
+    ) {
+      res.status(400).json({
+        mensaje: "El teléfono debe contener 10 dígitos.",
+      });
+      return;
+    }
+
+    const nuevoTelefono = telefono.trim();
+
+    const cliente = await clientesRepository.obtenerPorId(id);
+
+    if (!cliente || !cliente.activo) {
+      res.status(404).json({
+        mensaje: "No encontramos tu cuenta.",
+      });
+      return;
+    }
+
+    if (await clientesRepository.existeTelefono(nuevoTelefono, id)) {
+      res.status(409).json({
+        mensaje: "Ese teléfono ya está registrado.",
+      });
+      return;
+    }
+
+    try {
+      await pool.query<ResultSetHeader>(
+        `UPDATE clientes
+         SET telefono = ?
+         WHERE id = ? AND activo = TRUE
+         AND contrasena_hash IS NOT NULL`,
+        [nuevoTelefono, id]
+      );
+    } catch (error) {
+      if ((error as { code?: string }).code === "ER_DUP_ENTRY") {
+        res.status(409).json({
+          mensaje: "Ese teléfono ya está registrado.",
+        });
+        return;
+      }
+
+      throw error;
+    }
+
+    const actualizado = await clientesRepository.obtenerPorId(id);
+
+    if (!actualizado || !actualizado.activo ||
+        actualizado.telefono !== nuevoTelefono) {
+      res.status(409).json({
+        mensaje: "No se pudo actualizar el teléfono.",
+      });
+      return;
+    }
+
+    res.json({
+      mensaje: "Teléfono actualizado correctamente.",
+      telefono: actualizado.telefono,
     });
   });

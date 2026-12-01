@@ -10,6 +10,7 @@ import {
   registrarCliente,
   iniciarSesionCliente,
   obtenerPerfilCliente,
+  actualizarTelefonoCliente,
 } from "../controllers/authClientesController";
 
 import {
@@ -19,12 +20,9 @@ import {
 
 const router = Router();
 
-// ==========================================
-// AUTENTICACIÓN DE ENCARGADOS - WEB
-// ==========================================
+// ENCARGADOS - WEB
 
 router.post("/registro", registrar);
-
 router.post("/iniciar-sesion", iniciarSesion);
 
 router.get(
@@ -34,25 +32,23 @@ router.get(
   obtenerPerfil
 );
 
-// ==========================================
-// AUTENTICACIÓN DE CLIENTES - MÓVIL
-// ==========================================
+// CLIENTES - MÓVIL
 
-router.post(
-  "/clientes/registro",
-  registrarCliente
-);
-
-router.post(
-  "/clientes/iniciar-sesion",
-  iniciarSesionCliente
-);
+router.post("/clientes/registro", registrarCliente);
+router.post("/clientes/iniciar-sesion", iniciarSesionCliente);
 
 router.get(
   "/clientes/yo",
   requerirSesion,
   requerirRol("cliente"),
   obtenerPerfilCliente
+);
+
+router.patch(
+  "/clientes/telefono",
+  requerirSesion,
+  requerirRol("cliente"),
+  actualizarTelefonoCliente
 );
 
 export default router;

@@ -12,6 +12,7 @@ import {
   obtenerEstadosPermitidos,
   validarCitaCliente,
   validarNuevaCita,
+  validarCitaInvitado,
 } from "../utils/reglasCitas";
 
 // Listar citas.
@@ -94,6 +95,8 @@ export const crearCita = asyncHandler<PeticionAutenticada>(
     }
 
     const datos = req.body;
+    console.log("Fecha recibida:", datos.fecha);
+    console.log("Hora recibida:", datos.hora);
     let datosCita: DatosCitaNueva;
 
     if (usuario.rol === "cliente") {
@@ -229,7 +232,88 @@ export const crearCita = asyncHandler<PeticionAutenticada>(
     res.status(201).json(citaCreada);
   }
 );
+// Crear una cita sin iniciar sesión.
+export const crearCitaInvitado = asyncHandler(async (req, res) => {
+  const datos = req.body ?? {};
+  const errores = validarCitaInvitado(datos);
 
+  if (errores.length > 0) {
+    res.status(400).json({
+      mensaje: "Hay datos incorrectos.",
+      errores,
+    });
+    return;
+  }
+
+  const datosCita: DatosCitaNueva = {
+    usuarioId: null,
+    cliente: datos.cliente.trim(),
+    telefono: datos.telefono.trim(),
+    correo: (datos.correo || "").trim().toLowerCase(),
+    vehiculoId: null,
+    vehiculo: datos.vehiculo.trim(),
+    categoria: datos.categoria,
+    serviciosIds: datos.serviciosIds,
+    fecha: datos.fecha,
+    hora: datos.hora,
+  };
+
+  // Validar los servicios seleccionados.
+  const servicios = await serviciosRepository.obtenerTodos();
+
+  const serviciosValidos = datosCita.serviciosIds.every((id) =>
+    servicios.some(
+      (servicio) =>
+        String(servicio.id) === String(id) && servicio.activo
+    )
+  );
+
+  if (!serviciosValidos) {
+    res.status(400).json({
+      mensaje: "Uno de los servicios no está disponible.",
+    });
+    return;
+  }
+
+  // Comprobar la disponibilidad del horario.
+  const ocupado = await citasRepository.existeCitaEnHorario(
+    datosCita.fecha,
+    datosCita.hora
+  );
+
+  if (ocupado) {
+    res.status(409).json({
+      mensaje: "Ese horario ya está ocupado.",
+    });
+    return;
+  }
+
+  // Registrar la reservación del invitado.
+  let idNuevo: number;
+
+try {
+  idNuevo = await citasRepository.crearInvitado(datosCita);
+} catch (error) {
+  if ((error as { code?: string }).code === "ER_DUP_ENTRY") {
+    res.status(409).json({
+      mensaje:
+        "Existe un conflicto con los datos proporcionados. " +
+        "Puedes iniciar sesión o intentar reservar sin correo.",
+    });
+    return;
+  }
+
+  throw error;
+}
+
+  res.status(201).json({
+    mensaje: "Tu cita quedó agendada correctamente.",
+    id: idNuevo,
+    fecha: datosCita.fecha,
+    hora: datosCita.hora,
+    estado: "Agendado",
+  });
+});
 // Cambiar el estado de una cita.
 export const cambiarEstadoCita =
   asyncHandler<PeticionAutenticada>(async (req, res) => {

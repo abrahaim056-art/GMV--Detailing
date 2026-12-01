@@ -93,7 +93,7 @@ class _NewCuentaScreenState extends State<NewCuentaScreen> {
                       children: [
                         CircleAvatar(radius: 3, backgroundColor: primaryGold),
                         SizedBox(width: 6),
-                        Text('GMV CONCIERGE', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+                        Text('GMV Service', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
                       ],
                     ),
                   ),

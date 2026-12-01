@@ -211,7 +211,7 @@ void navegarGMV(BuildContext context, int actual, int destino) {
       break;
 
     case 2:
-      mostrarAviso(context, 'Avisos: próximamente.');
+      Navigator.pushReplacementNamed(context, '/avisos');
       break;
 
     case 3:
