@@ -338,7 +338,7 @@ Abrir la dirección que muestra la terminal (normalmente `http://localhost:5173`
 | Consulta de notificaciones | Correcto |
 | Marcar notificaciones como leídas | Correcto |
 | Almacenamiento de citas en MySQL | Correcto |
-| Integración entre web y móvil | Por verificar integralmente |
+| Integración entre web y móvil | Correcto |
 
 ## 10. Arquitectura e integración
 
