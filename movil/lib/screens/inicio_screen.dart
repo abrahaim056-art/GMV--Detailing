@@ -151,8 +151,6 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 24),
               seccionServicios(),
               const SizedBox(height: 24),
-              catalogoVehiculos(),
-              const SizedBox(height: 16),
               garantiaGMV(),
             ],
           ),
@@ -360,35 +358,5 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
-
-  Widget catalogoVehiculos() {
-  return InkWell(
-    onTap: () => Navigator.pushNamed(
-      context,
-      '/catalogo-vehiculos',
-    ),
-    child: tarjeta(
-      Row(
-        children: [
-          iconoGMV(Icons.directions_car_outlined),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                texto('Catálogo de vehículos', bold: true),
-                texto(
-                  'Consulta las marcas de vehículos disponibles.',
-                  size: 12,
-                  color: Colors.grey,
-                ),
-              ],
-            ),
-          ),
-          const Icon(Icons.chevron_right),
-        ],
-      ),
-    ),
-  );
- }
 }
+

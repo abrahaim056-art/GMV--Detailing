@@ -9,7 +9,7 @@ import 'screens/loading_screen.dart';
 import 'screens/mis_Citas_screen.dart';
 import 'screens/avisos_screen.dart';
 import 'screens/agendar_cita_screen.dart';
-import 'screens/catalogo_vehiculos_screen.dart';
+
 void main() {
   runApp(
     ChangeNotifierProvider(
@@ -35,9 +35,8 @@ class MyApp extends StatelessWidget {
         '/home': (_) => const HomeScreen(),
         '/perfil': (_) => const PerfilScreen(),
         '/mis-citas': (_) => const MisCitasScreen(),
-         '/avisos': (_) => const AvisosScreen(),
-         '/agendar-cita': (_) => const AgendarCitaScreen(),
-         '/catalogo-vehiculos': (_) => const CatalogoVehiculosScreen(),
+        '/avisos': (_) => const AvisosScreen(),
+        '/agendar-cita': (_) => const AgendarCitaScreen(),
       },
     );
   }
